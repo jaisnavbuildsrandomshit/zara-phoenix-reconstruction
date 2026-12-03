@@ -13,7 +13,12 @@
     ours: '<span class="tag ours">OUR ANALYSIS</span>',
     group: '<span class="tag group">GROUP LEVEL</span>',
     ai: '<span class="tag ai">AI-SUGGESTED</span>',
+    verified: '<span class="tag verified">VERIFIED</span>',
+    inferred: '<span class="tag inferred">INFERRED</span>',
+    unknown: '<span class="tag unknown">UNKNOWN</span>',
+    conflict: '<span class="tag conflict">CONFLICT</span>',
   };
+  const DISC = 'photo-informed reconstruction · not an architectural plan or verified 1:1 replica';
   const kick = (t) => `<div class="kick r">${t}</div>`;
   const hl = (t) => `<div class="hl r">${t}</div>`;
   const it = (n, t, tags = '', sub = '') => `<div class="it r"><div class="n">${n}</div><div class="t">${tags}${t}${sub ? `<small>${sub}</small>` : ''}</div></div>`;
@@ -27,6 +32,7 @@
   const SRC_VISIT = 'Source: Group store visit';
   const VISIT_NOTE = 'Photo = visible in our photographs · Visit = our own account · Zara, Phoenix Marketcity, Kurla · 1 Nov 2026, 4:50–5:30 pm';
 
+  const CXC = 5.5;
   const chapters = ['PROLOGUE', 'THE TARGET', 'THE TERRAIN', 'THE EDGE', 'THE CREW', 'THE ATMOSPHERE', 'THE TECH', 'THE RECON BOARD', 'THE PRICE', 'THE NETWORK', 'THE PLAY', 'DEBRIEF'];
 
   const cues = [
@@ -47,23 +53,26 @@
       notes: '<p><b>Open.</b> Introduce the group and the brief: a Principles of Management study of Zara, using one store — Phoenix Marketcity, Kurla — as the window into the company.</p><p>Controls: → / Space / clicker = next · ← = back · 1–9, 0 = jump to file · B = blackout · N = these notes.</p>',
     },
     {
-      ch: 0, cam: { p: [0, 60, 3], l: [0, 0, -10.5], fov: 42, d: 3.2, orbit: 0 },
+      ch: 0, cam: { p: [1, 62, 4], l: [0, 0, -8], fov: 42, d: 3.2, orbit: 0 },
       st: { grid: 1, plan: 1, planOp: 1, lb: 1 }, tw: { plan: [7.5, 0.6], grid: [2.5, 0] },
-      panel: { pos: 'p-top-l', delay: 1200, html: box(`${kick('Schematic 01 · Conceptual store model')}${hl('Reconstructing the target')}<div class="tx r">A conceptual model built from our visit, our photographs and Zara’s public store-design language. <b>Not an architectural floor plan</b> — zone positions are illustrative.</div>`) },
+      panel: { pos: 'p-top-l', delay: 1200, html: box(`${kick('Schematic 01 · Photo-informed reconstruction')}${hl('Reconstructing the target')}<div class="tx r">The outline is traced from the posted evacuation plan (Exhibit C), which has no scale ${TAG.inferred} Materials follow our photographs. <b>Not an architectural plan or a verified 1:1 replica</b> — zone, lift and entrance positions are illustrative.</div>`) },
       labels: [
-        { p: [0, 0, 8.6], t: 'ENTRANCE · RAMP' }, { p: [0, 0, -23.2], t: 'STAFFED COUNTERS' }, { p: [0, 0, -17.6], t: 'QUEUE LANES' },
-        { p: [-15, 0, -24.6], t: 'LIFT' }, { p: [1.5, 0, -3.5], t: 'ATRIUM · STAIR' }, { p: [-13.5, 0, -11], t: 'WOMAN' },
-        { p: [13.5, 0, -8], t: 'MAN' }, { p: [13.6, 0, -21.2], t: 'SALE RACKS' }, { p: [0, 0, 14.5], t: 'MALL CORRIDOR' },
+        { p: [1, 0, 3.4], t: 'ENTRANCE · position inferred' }, { p: [CXC, 0, -23.2], t: 'STAFFED COUNTERS' }, { p: [CXC, 0, -17.6], t: 'QUEUE LANES' },
+        { p: [-15, 0, -11.4], t: 'LIFT · position illustrative' }, { p: [14.4, 0, 9.6], t: 'CIRCULAR STAIR · inferred' }, { p: [-11.5, 0, -4.2], t: 'WOMAN' },
+        { p: [14, 0, -7.5], t: 'MAN' }, { p: [14.2, 0, -21.4], t: 'SALE RACKS' }, { p: [-6, 0, 5.4], t: 'MALL CORRIDOR' },
       ],
-      src: 'Layout: our conceptual reconstruction · not to scale',
-      notes: '<p>Be explicit: this is a <b>conceptual</b> model. We only verified what is in our photos and our own account of the visit; the layout is illustrative.</p>',
+      src: 'Outline: traced from Exhibit C (no scale) · ' + DISC,
+      notes: '<p>Be explicit: this is a <b>photo-informed reconstruction</b>. The outline is traced from the photographed evacuation plan, which has no scale; nothing is measured. Zone, lift and entrance positions are illustrative.</p>',
     },
     {
-      ch: 0, cam: { p: [34, 29, 27], l: [0, 3, -10], fov: 40, d: 4.5, orbit: 0.02 },
-      st: { extrude: 1, wire: 1, planOp: 0.18, grid: 0.55 }, tw: { extrude: [5, 0.8], wire: [1.2, 0], planOp: [3, 2] },
-      panel: { pos: 'p-top-l', delay: 2600, html: box(`${kick('Schematic 02 · Two floors')}${hl('Floor 0 and floor 1, one system')}<div class="tx r">Our visit recorded <b>two floors</b>, linked by a <b>lift</b>, with a <b>ramp</b> at the entrance, <b>self-checkout</b>, <b>staffed counters</b> and a <b>returns</b> section.</div>`) },
-      labels: [{ p: [-18.4, 2.3, 3], t: 'FLOOR 0' }, { p: [-18.4, 7.3, 3], t: 'FLOOR 1' }],
-      src: 'Source: Group store visit · model conceptual',
+      ch: 0, cam: { p: [54, 32, 46], l: [0, 0, -8], fov: 42, d: 4.5, orbit: 0.02 },
+      st: { extrude: 1, wire: 1, planOp: 0.18, grid: 0.55 }, tw: { extrude: [7, 0.8], wire: [1.2, 0], planOp: [3, 2] },
+      panel: { pos: 'p-top-l', delay: 3400, html: box(`${kick('Schematic 02 · Three levels')}${hl('Levels −1, 0 and 1, one system')}
+        <div class="tx r">Our visit recorded <b>two floors</b> linked by a <b>lift</b>; the lift sign shows levels 0 and 1 ${TAG.verified} A crew recollection adds a <b>lower level</b> ${TAG.inferred} A <b>ramp</b>, <b>self-checkout</b>, <b>staffed counters</b> and a <b>returns</b> section were also seen.</div>
+        <div class="tx r" style="margin-top:8px">Level 1 departments: the lift sign says Woman, fitting rooms, returns, self-checkout; the crew recalls Man ${TAG.conflict} Both are kept; the conflict is not resolved.</div>`) },
+      labels: [{ p: [-18.4, -2.7, 3], t: 'LEVEL −1 · WOMAN · KIDS · inferred' }, { p: [-18.4, 2.3, 3], t: 'LEVEL 0 · WOMAN' }, { p: [-18.4, 7.3, 3], t: 'LEVEL 1 · departments in conflict' }],
+      src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
+      notes: '<p>Three levels, drawn as wireframe so all can be seen. Level 0 and 1 come from the lift sign and the posted plan; level −1 comes only from a crew recollection and is inferred. Level 1 departments conflict between the sign and the recollection — say so rather than pick one.</p>',
     },
     {
       ch: 0, cam: { p: [-27, 17, 34], l: [0, 3.5, -8], fov: 40, d: 5, orbit: -0.016 },
@@ -76,17 +85,40 @@
           ${it('', 'Official Zara websites (India, Singapore)', TAG.web)}
           ${it('', 'Ratings and labels that are our judgement', TAG.ours)}
           ${it('', 'Inditex figures that are group-wide, not India-only', TAG.group)}
+          ${it('', 'Each model element is verified, inferred, unknown or in conflict', TAG.verified + TAG.inferred)}
         </div>`),
       },
       src: 'Field visit: Zara, Phoenix Marketcity, Kurla · 1 Nov 2026, 4:50–5:30 pm',
-      notes: '<p>Explain the evidence tags once here — they appear on every finding through the rest of the briefing.</p>',
+      notes: '<p>Explain the evidence tags once here — they appear on every finding through the rest of the briefing. The model status tags (verified, inferred, unknown, conflict) follow the evidence ledger.</p>',
+    },
+    /* ---- NEW: within 50 metres ---- */
+    {
+      ch: 0, cam: { p: [0, 122, 44], l: [0, 0, 6], fov: 40, d: 4.5 },
+      st: { wire: 0.35, grid: 0.4, lights: 1 }, tw: { wire: [3, 1], grid: [3, 1] },
+      panel: { pos: 'p-left', delay: 2800, html: box(`${kick('Within 50 metres')}${hl('The store and what surrounds it')}
+        <div class="items">
+          ${it('', 'Radius measured from a <b>provisional reference point</b>, not a verified entrance', TAG.inferred)}
+          ${it('', 'Mall corridor and the edge of the void, from the dashed arc on the plan', TAG.inferred)}
+          ${it('', 'Mall staircase block north-west of the store', TAG.inferred)}
+          ${it('', 'Neighbouring units are anonymous placeholders; tenants and positions not known', TAG.unknown)}
+          ${it('', 'The mall exterior is not modelled — probably outside the radius', TAG.unknown)}
+        </div>`) },
+      labels: [
+        { p: [0, 2.6, 0], t: 'PROVISIONAL REFERENCE POINT · not a verified entrance' },
+        { p: [-8.5, 4.7, -18.8], t: 'MALL STAIRCASE BLOCK · inferred' },
+        { p: [-24.5, 4.7, -8], t: 'NEIGHBOURING UNIT · tenant unverified' }, { p: [24.4, 4.7, 14.8], t: 'NEIGHBOURING UNIT · tenant unverified' },
+        { p: [-9, -0.2, 5], t: 'MALL CORRIDOR · illustrative' }, { p: [35.4, 0.1, -35.4], t: 'RADIUS 50 m FROM THE PRP' },
+      ],
+      note: 'Radius origin: provisional store reference point (PRP) at the plan’s “YOU ARE HERE”, level-0 floor. The model is not geo-registered; its north is unknown.',
+      src: 'Source: Exhibit C (plan trace, no scale) · © OpenStreetMap contributors · ' + DISC,
+      notes: '<p>Top-down view of the 50 m ring on each level. Everything outside the store is placeholder context: the corridor follows the plan’s curved frontage, the staircase block is traced from the plan, and the neighbouring units carry no brand names because no tenant is verified.</p>',
     },
 
     /* ============================== FILE 01 ============================== */
     {
       ch: 1, card: { file: 'FILE 01 / 10', kicker: 'BRAND ANALYSIS · CORPORATE OVERVIEW', title: 'The Target', sub: 'Zara is Inditex’s flagship brand, run in India through a Tata joint venture' },
-      cam: { p: [27, 15, 31], l: [9, 4, -8], fov: 40, d: 4, orbit: 0.012 },
-      st: {},
+      cam: { p: [14, 16, 42], l: [6, 4, -8], fov: 40, d: 4, orbit: 0.012 },
+      st: { wire: 0, grid: 0 },
       panel: {
         pos: 'p-left', html: box(`${kick('01 · Ownership')}${hl('Who really runs the store?')}
         <div class="own r">
@@ -140,7 +172,7 @@
     /* ============================== FILE 02 ============================== */
     {
       ch: 2, card: { file: 'FILE 02 / 10', kicker: 'BRAND ANALYSIS · CORPORATE ENVIRONMENT IN INDIA', title: 'The Terrain', sub: 'Eight outside forces shape how Zara India must plan and compete' },
-      cam: { p: [4.2, 1.7, 15.5], l: [1.2, 2.2, 0], fov: 44, d: 4.4, push: 1.2 },
+      cam: { p: [4.2, 1.7, 15.5], l: [1.2, 2.2, 0.6], fov: 44, d: 4.4, push: 1.2 },
       st: { lights: 1 },
       panel: {
         pos: 'p-left', html: box(`${kick('The environment · 8 forces')}${hl('What is happening <em>around</em> the store that management must answer?')}
@@ -153,7 +185,7 @@
       notes: '<p>Eight forces from the brief. We walk through them in two groups of four.</p>',
     },
     {
-      ch: 2, cam: { p: [2.2, 1.7, 3.2], l: [-6.4, 1.3, -12.4], fov: 46, via: [[0.4, 1.7, 9.5]], d: 4.2, push: 0.8 },
+      ch: 2, cam: { p: [2.6, 1.7, 3.4], l: [0.2, 1.2, -12.5], fov: 46, via: [[0.4, 1.7, 9.5]], d: 4.2, push: 0.8 },
       panel: {
         pos: 'p-right', html: box(`${kick('Forces 01–04')}${hl('Market &amp; economy')}
         <div class="items">
@@ -164,15 +196,15 @@
         </div>`),
       },
       pins: [
-        { p: [-6.5, 1.15, -12.5], k: 'Customers', v: 'Premium-priced basics on the table', dx: -60, dy: -90 },
-        { p: [-3.5, 0.02, -8.8], k: 'Economy', v: 'Every square metre of prime mall space is scarce and costly', dx: -70, dy: 70 },
+        { p: [0.2, 1.15, -12.5], k: 'Customers', v: 'Premium-priced basics on the table', dx: -60, dy: -90 },
+        { p: [4.0, 0.02, -9.0], k: 'Economy', v: 'Every square metre of prime mall space is scarce and costly', dx: -70, dy: 70 },
       ],
       note: 'Government row: the foreign-investment policy is background; we do not claim how Zara complies with it.',
       src: 'Source: Zara India (n.d.-b); The Economic Times (n.d.); Financial Express (n.d.); BW Retailworld (n.d.); DPIIT (2019)',
       notes: '<p>Customers: price range from the Indian website. Competitors and economy from news sources. Government: say clearly that the FDI policy is background only.</p>',
     },
     {
-      ch: 2, cam: { p: [0.6, 1.75, 14.2], l: [6.4, 1.1, 8.6], fov: 42, via: [[0.4, 1.8, 9.5]], d: 4, push: 0.7 },
+      ch: 2, cam: { p: [-1.8, 1.75, 6.4], l: [6.2, 1.1, 5.3], fov: 42, via: [[0.4, 1.8, 9.5]], d: 4, push: 0.7 },
       panel: {
         pos: 'p-left', html: box(`${kick('Forces 05–08')}${hl('Culture, technology &amp; control')}
         <div class="items">
@@ -182,7 +214,7 @@
           ${it('08', '<b>Local community</b> — Inditex runs a clothing collection programme with local partners', TAG.group)}
         </div>`),
       },
-      pins: [{ p: [5.6, 1.2, 9.4], k: 'Visit · Society & culture', v: 'Small Diwali poster at the entrance', dx: -80, dy: -110, warm: true }],
+      pins: [{ p: [6.2, 1.2, 5.3], k: 'Visit · Society & culture', v: 'Small Diwali poster at the entrance', dx: -80, dy: -110, warm: true }],
       src: 'Source: Zara India (n.d.-c); Financial Express (n.d.); Inditex (2024); Group store visit',
       notes: '<p>The Diwali poster is our own observation. The collection programme is <b>group level</b> — we are not claiming it runs at Kurla.</p>',
     },
@@ -190,8 +222,8 @@
     /* ============================== FILE 03 ============================== */
     {
       ch: 3, card: { file: 'FILE 03 / 10', kicker: 'BRAND ANALYSIS · STRATEGY AND ESG', title: 'The Edge', sub: 'Fast, differentiated fashion gives Zara an edge, but rivals and rents press it' },
-      cam: { p: [3.6, 1.6, 1.6], l: [0.6, 1.35, -4.2], fov: 42, d: 4, push: 0.5 },
-      st: { focus: [-1.5, 0.21, -4], focusOn: 1 },
+      cam: { p: [3.0, 1.6, -0.2], l: [-2.4, 1.3, -3.3], fov: 42, d: 4, push: 0.5 },
+      st: { focus: [-2.4, 0.21, -3.2], focusOn: 1 },
       panel: {
         pos: 'p-right', html: box(`${kick('SWOT · our analysis')}${hl('Strengths and pressure points')}
         <div class="g2 r">
@@ -206,7 +238,7 @@
       notes: '<p>SWOT, Five Forces and generic strategy for India, plus the global ESG approach. These ratings are our reasoned judgements from the cited evidence.</p>',
     },
     {
-      ch: 3, cam: { p: [-6.4, 2.0, 0.6], l: [1.2, 1.5, -5.2], fov: 42, d: 3, push: 0.4 },
+      ch: 3, cam: { p: [-7, 2.0, 0.6], l: [-1.0, 1.5, -5.5], fov: 42, d: 3, push: 0.4 },
       panel: {
         pos: 'p-right', html: box(`${kick('Porter’s Five Forces · our ratings')}${hl('Rivalry is the force that bites')}
         ${meter('Rivalry', 5, 'High', true)}
@@ -220,7 +252,7 @@
       notes: '<p>Buyers: moderate because switching is easy — the shopper can walk to H&amp;M in the same mall.</p>',
     },
     {
-      ch: 3, cam: { p: [1.5, 3.9, 2.2], l: [-7.5, 0.9, -11.5], fov: 46, d: 3, push: 0.5 },
+      ch: 3, cam: { p: [3, 3.9, 2.0], l: [-6, 0.9, -8], fov: 46, d: 3, push: 0.5 },
       panel: {
         pos: 'p-right', html: box(`${kick('Generic strategy · our classification')}${hl('Differentiation through <em>fast-changing fashion</em>, backed by efficient operations')}
         <div class="g2 r" style="grid-template-columns:1fr 1fr;margin-bottom:6px">
@@ -242,7 +274,7 @@
     /* ============================== FILE 04 ============================== */
     {
       ch: 4, card: { file: 'FILE 04 / 10', kicker: 'STORE VISITS · ORGANISING AND CONTROLLING', title: 'The Crew', sub: 'Staff kept moving to help, but queues and untidy clothes showed control gaps' },
-      cam: { p: [-9.6, 1.75, -20.4], l: [-10.2, 1.95, -26], fov: 42, via: [[-4, 2.2, -10]], d: 4.6, push: 0.5 },
+      cam: { p: [-13.6, 1.75, -6.2], l: [-15.9, 1.9, -13.0], fov: 42, via: [[-3, 2.2, -2.5]], d: 4.6, push: 0.5 },
       st: { focusOn: 0, kn: 35.6 },
       panel: {
         pos: 'p-wide-r', html: box(`${kick('Organising · how the store is structured')}
@@ -252,12 +284,12 @@
           ${it('', 'Departments and services are grouped by floor — a visible division of work', TAG.ours)}
         </div></div>`),
       },
-      pins: [{ p: [-12.3, 2.6, -25.8], k: 'Photo', v: 'Dimensional lift directory', dx: -40, dy: -110 }],
+      pins: [{ p: [-17.0, 2.6, -13.0], k: 'Photo', v: 'Dimensional lift directory · lift position illustrative', dx: -40, dy: -110 }],
       note: VISIT_NOTE, src: SRC_VISIT,
       notes: '<p>Organising: staff behaviour and floor signage. The sign is how the store tells customers where each department and service sits.</p>',
     },
     {
-      ch: 4, cam: { p: [15.8, 4.15, 0.8], l: [-1, 0.2, -13], fov: 50, d: 3.6, orbit: 0.008 },
+      ch: 4, cam: { p: [15.8, 4.15, 3.0], l: [0, 0.2, -11], fov: 50, d: 3.6, orbit: 0.008 },
       panel: {
         pos: 'p-left', html: box(`${kick('Organising · the crew in motion')}${hl('No fixed posts. <em>Everyone moving.</em>')}
         <div class="items">${it('', 'Staff kept moving, found sizes and put clothes back; <b>none stayed at a fixed spot</b>', TAG.visit)}</div>
@@ -272,7 +304,7 @@
       notes: '<p>Black figures with badges are staff. They follow loops through the floor — this is how the visit felt to us.</p>',
     },
     {
-      ch: 4, cam: { p: [7.4, 2.9, -11.2], l: [-1.6, 1.0, -22.6], fov: 46, d: 3.4, push: 0.6 },
+      ch: 4, cam: { p: [12, 2.9, -9], l: [4.5, 1.0, -22.6], fov: 46, d: 3.4, push: 0.6 },
       st: { open: 3, queue: 12 },
       panel: {
         pos: 'p-wide-l', html: box(`${kick('Controlling · checkout capacity')}
@@ -286,23 +318,23 @@
           </div></div></div>`),
       },
       pins: [
-        { p: [0.5, 1.4, -23.2], k: 'Visit', v: 'Only 2–3 counters open', dx: 40, dy: -90, warm: true },
-        { p: [3, 0.9, -16], k: 'Photo', v: 'Rope barriers guide the queue', dx: 60, dy: 80 },
+        { p: [5.5, 1.4, -23.2], k: 'Visit', v: 'Only 2–3 counters open', dx: 40, dy: -90, warm: true },
+        { p: [7.5, 0.9, -16], k: 'Photo', v: 'Rope barriers guide the queue', dx: 60, dy: 80 },
       ],
       note: VISIT_NOTE, src: SRC_VISIT,
       notes: '<p>Controlling: open counters compared with available counters. The lit counters in the model show the gap; the queue builds behind the ropes.</p>',
     },
     {
-      ch: 4, cam: { p: [-7.6, 1.75, -6.0], l: [-12.2, 1.0, -11.6], fov: 44, d: 3.8, via: [[-4, 1.8, -12]], push: 0.35 },
-      st: { tidy: 0, focus: [-11.5, 0.02, -11], focusOn: 1 },
+      ch: 4, cam: { p: [-8.0, 1.75, -3.4], l: [-12.2, 1.0, -7.6], fov: 44, d: 3.8, via: [[-4, 1.8, -4]], push: 0.35 },
+      st: { tidy: 0, focus: [-11.5, 0.02, -7.6], focusOn: 1 },
       panel: {
         pos: 'p-right', html: box(`${kick('Controlling · standards on the rail')}${hl('Some clothes had dust or marks and were <em>not neat</em>')}
         <div class="items">${it('', 'Some clothes had dust or marks and were not neat', TAG.visit)}</div>
         <div class="tx r" style="margin-top:14px">For a brand that sells newness, the condition of the product <b>is</b> the message. Our account only — not photographed.</div>`),
       },
       pins: [
-        { p: [-11.5, 1.2, -11.6], k: 'Visit', v: 'Dust and marks on garments', dx: 70, dy: -70, warm: true },
-        { p: [-11.3, 0.05, -12.0], k: 'Visit', v: 'Not neat', dx: 80, dy: 50 },
+        { p: [-11.5, 1.2, -7.6], k: 'Visit', v: 'Dust and marks on garments', dx: 70, dy: -70, warm: true },
+        { p: [-12.7, 0.05, -9.2], k: 'Visit', v: 'Not neat', dx: 80, dy: 50 },
       ],
       note: 'Dust and marks are our account only. ' + VISIT_NOTE, src: SRC_VISIT,
       notes: '<p>Controlling: neatness of stock. Dust and marks are our own account, not photographed.</p>',
@@ -311,7 +343,7 @@
     /* ============================== FILE 05 ============================== */
     {
       ch: 5, card: { file: 'FILE 05 / 10', kicker: 'STORE VISITS · CORPORATE CULTURE AND ETHICS AND CSR', title: 'The Atmosphere', sub: 'Busy, sound-filled stores sit beside returns support and safety information' },
-      cam: { p: [-6.2, 3.3, 0.6], l: [5, 1.3, -17], fov: 50, d: 4.2, orbit: 0.006 },
+      cam: { p: [-6.2, 3.3, 0.6], l: [6, 1.3, -14], fov: 50, d: 4.2, orbit: 0.006 },
       st: { focusOn: 0 },
       panel: {
         pos: 'p-left', html: box(`${kick('Corporate culture · what you hear')}${hl('A soundtrack, not a welcome')}
@@ -327,8 +359,8 @@
       notes: '<p>Culture: how staff behave and what customers hear and see.</p>',
     },
     {
-      ch: 5, cam: { p: [6.6, 2.1, -11.2], l: [11.2, 1.0, -18.8], fov: 48, d: 3, push: 0.5 },
-      st: { focus: [13.6, 0.02, -18.3], focusOn: 1 },
+      ch: 5, cam: { p: [8.0, 2.1, -10.5], l: [13.6, 1.0, -18.8], fov: 48, d: 3, push: 0.5 },
+      st: { focus: [14.2, 0.02, -18.3], focusOn: 1 },
       panel: {
         pos: 'p-left', html: box(`${kick('Corporate culture · what you see')}${hl('Quiet signals: a poster outside, <em>sale without the shouting</em>')}
         <div class="items">
@@ -337,11 +369,11 @@
         </div>
         <div class="tx r" style="margin-top:14px">The premium, minimalist look is protected even during the sale.</div>`),
       },
-      pins: [{ p: [13.6, 1.5, -18.3], k: 'Visit', v: 'Sale clothes on separate racks — no discount signs', dx: 40, dy: -120, warm: true }],
+      pins: [{ p: [14.2, 1.5, -18.3], k: 'Visit', v: 'Sale clothes on separate racks — no discount signs', dx: 40, dy: -120, warm: true }],
       note: VISIT_NOTE, src: SRC_VISIT,
     },
     {
-      ch: 5, cam: { p: [9.4, 6.75, -2.2], l: [14.6, 5.9, -6.8], fov: 46, via: [[5.3, 2.4, 2.2], [5.3, 6.9, -6.5]], d: 5.5, push: 0.4 },
+      ch: 5, cam: { p: [9.4, 6.75, -2.2], l: [15.4, 5.9, -6.5], fov: 46, via: [[12.8, 2.0, 9.6], [12.8, 6.8, 9.6]], d: 6, push: 0.4 },
       st: { roof: 1, focusOn: 0, kn: 5 },
       panel: {
         pos: 'p-left', html: box(`${kick('Ethics &amp; CSR · floor 1')}${hl('Support after the sale')}
@@ -351,22 +383,22 @@
         </div>`),
       },
       pins: [
-        { p: [14.6, 6.3, -6.5], k: 'Visit', v: 'Returns & exchange section', dx: -70, dy: -90 },
-        { p: [12.4, 6.0, -12.2], k: 'Visit', v: 'Recycling — mentioned only on clothing labels', dx: -60, dy: 70, warm: true },
+        { p: [15.4, 6.3, -6.5], k: 'Visit', v: 'Returns & exchange section', dx: -70, dy: -90 },
+        { p: [8.5, 6.0, -12.2], k: 'Visit', v: 'Recycling — mentioned only on clothing labels', dx: -60, dy: 70, warm: true },
       ],
       note: VISIT_NOTE, src: SRC_VISIT,
       notes: '<p>Ethics and CSR: returns, safety information, and a sustainability message that appeared only on labels. The label wording was not photographed.</p>',
     },
     {
-      ch: 5, cam: { p: [-9.4, 7.0, -20.2], l: [-9.6, 6.1, -26], fov: 46, d: 4.4, via: [[1, 7.2, -14]], push: 0.35 },
+      ch: 5, cam: { p: [10, 9.0, -3], l: [-9.9, 6.0, -1.3], fov: 50, d: 4.4, push: 0.2 },
       panel: {
         pos: 'p-wide-r', html: box(`${kick('Ethics &amp; CSR · safety')}
         <div class="ex-row r">${ex('image-5-1.jpg', 'First-floor emergency evacuation plan', 'EXHIBIT C')}${ex('image-5-2.jpg', 'Fire extinguisher beside the lift', 'EXHIBIT D', 'b')}</div>
         <div class="items" style="margin-top:18px">${it('', 'Evacuation plan and fire extinguisher on display', TAG.photo)}</div>`),
       },
       pins: [
-        { p: [-11.7, 6.7, -25.78], k: 'Photo', v: 'Evacuation plan', dx: -40, dy: -110 },
-        { p: [-13.25, 5.75, -25.45], k: 'Photo', v: 'Extinguisher beside the lift', dx: -60, dy: 90 },
+        { p: [3.57, 6.7, 1.16], k: 'Photo', v: 'Evacuation plan · mounted at “YOU ARE HERE”', dx: 60, dy: -90 },
+        { p: [-13.25, 5.75, -12.85], k: 'Photo', v: 'Extinguisher beside the lift · lift position illustrative', dx: -40, dy: 90 },
       ],
       note: VISIT_NOTE, src: SRC_VISIT,
     },
@@ -374,7 +406,7 @@
     /* ============================== FILE 06 ============================== */
     {
       ch: 6, card: { file: 'FILE 06 / 10', kicker: 'STORE VISITS · CHANGE AND INNOVATION AND MANAGING DIVERSITY', title: 'The Tech', sub: 'Self-checkout and an accessible layout stand out, but few women staff were on the floor' },
-      cam: { p: [7.6, 6.75, -19.6], l: [12.8, 6.35, -26], fov: 46, d: 3.8, push: 0.5 },
+      cam: { p: [4.0, 6.8, -17.0], l: [9.0, 6.3, -26], fov: 46, d: 3.8, push: 0.5 },
       panel: {
         pos: 'p-wide-l', html: box(`${kick('Change &amp; innovation')}
         <div class="ex-row r">${ex('image-6-1.jpg', 'Self-checkout point on the shop floor', 'EXHIBIT E')}${ex('image-6-2.jpg', 'Customers waiting near the checkout area', 'EXHIBIT F', 'b')}</div>
@@ -383,12 +415,12 @@
           ${it('', 'Self-checkout and staffed counters were <b>both in use</b>', TAG.visit)}
         </div>`),
       },
-      pins: [{ p: [10, 6.7, -25.8], k: 'Photo', v: 'Screen + card reader', dx: -60, dy: -80 }],
+      pins: [{ p: [9, 6.7, -26.0], k: 'Photo', v: 'Screen + card reader', dx: -60, dy: -80 }],
       note: VISIT_NOTE, src: SRC_VISIT,
       notes: '<p>Change and innovation: self-checkout alongside staffed counters. Technology adds capacity, but has not replaced people.</p>',
     },
     {
-      ch: 6, cam: { p: [-2.6, 8.6, 0.2], l: [-6, 5.2, -17], fov: 52, d: 3.6, orbit: 0.006 },
+      ch: 6, cam: { p: [-2.6, 8.6, 0.2], l: [-9, 5.5, -8], fov: 52, d: 3.6, orbit: 0.006 },
       panel: {
         pos: 'p-right', html: box(`${kick('Managing diversity · language &amp; access')}${hl('Three languages. <em>Step-free.</em>')}
         <div class="lang r"><span><small>ENGLISH</small>English</span><span><small>HINDI</small>हिन्दी</span><span><small>MARATHI</small>मराठी</span></div>
@@ -398,14 +430,14 @@
         </div>`),
       },
       pins: [
-        { p: [-15, 6.6, -25.8], k: 'Visit', v: 'Lift', dx: 60, dy: -60 },
-        { p: [-10.9, 5.03, -11], k: 'Visit', v: 'Wide aisles', dx: 70, dy: 60 },
+        { p: [-15, 6.6, -13.0], k: 'Visit', v: 'Lift · position illustrative', dx: 60, dy: -60 },
+        { p: [-9.25, 5.03, -6], k: 'Visit', v: 'Wide aisles', dx: 70, dy: 60 },
       ],
       note: VISIT_NOTE, src: SRC_VISIT,
       notes: '<p>Diversity: languages heard and access features. The ramp is at the entrance (seen at the start of the walkthrough).</p>',
     },
     {
-      ch: 6, cam: { p: [-8.6, 7.4, -6.2], l: [-15, 5.6, -16.4], fov: 46, d: 3.2, push: 0.4 },
+      ch: 6, cam: { p: [5, 7.8, -4.5], l: [-2.0, 5.6, -9.5], fov: 46, d: 3.2, push: 0.4 },
       st: { spread: 0 },
       panel: {
         pos: 'p-right', html: box(`${kick('Managing diversity · who is on the floor')}${hl('Women staff clustered at <em>one zone</em>')}
@@ -446,8 +478,8 @@
     /* ============================== FILE 08 ============================== */
     {
       ch: 8, card: { file: 'FILE 08 / 10', kicker: 'INDIA AND SINGAPORE · ASSORTMENT AND PRICING', title: 'The Price', sub: 'India and Singapore sell the same Inditex range, with prices set per market' },
-      cam: { p: [2.6, 7.1, -9.8], l: [-3.8, 5.6, -14.4], fov: 44, via: [[3, 11, -8]], d: 4.6, push: 0.5 },
-      st: { roof: 1, focus: [-1.2, 5.02, -14], focusOn: 1 },
+      cam: { p: [9.5, 7.3, -8.8], l: [5.2, 5.6, -13.2], fov: 44, via: [[9, 11, -6]], d: 4.6, push: 0.5 },
+      st: { roof: 1, focus: [5.2, 5.02, -13.2], focusOn: 1 },
       panel: {
         pos: 'p-right', html: box(`${kick('Same range, two markets')}
         <table class="dt r"><thead><tr><th></th><th>INDIA</th><th>SINGAPORE</th></tr></thead><tbody>
@@ -461,7 +493,7 @@
       notes: '<p>Secondary sources only for Singapore. The shared product names show a global range. No evidence of local adaptation is a gap in our sources, not proof that none exists.</p>',
     },
     {
-      ch: 8, cam: { p: [-5.2, 6.7, -10.6], l: [-4.6, 5.6, -14.8], fov: 44, d: 2.8, push: 0.3 },
+      ch: 8, cam: { p: [8.8, 6.9, -9.6], l: [5.2, 5.6, -13.5], fov: 44, d: 2.8, push: 0.3 },
       panel: {
         pos: 'p-left', html: box(`${kick('Price examples · local currency')}${hl('Each market sets <em>its own price</em>')}
         <div class="price r">
@@ -476,7 +508,7 @@
         </div>
         <div class="tx r" style="margin-top:8px">Bars compare items <b>within</b> each market only. No exchange rate is applied — these are illustrations, not proof that one country is cheaper.</div>`),
       },
-      pins: [{ p: [-1.6, 5.98, -14.2], k: 'Website', v: 'Same named T-shirts in both markets', dx: 70, dy: -80, warm: true }],
+      pins: [{ p: [5.2, 5.98, -13.2], k: 'Website', v: 'Same named T-shirts in both markets', dx: 70, dy: -80, warm: true }],
       note: 'Prices are website listings read on 1 December 2026, not shelf prices. The T-shirts are similar, not always identical, and no exchange rate is applied.',
       src: 'Source: Zara India (n.d.-b); Zara Singapore (n.d.-b)',
       notes: '<p>The price examples are illustrations, not proof that one country is cheaper.</p>',
@@ -499,7 +531,7 @@
       notes: '<p>Conclusion: one global brand and product system.</p>',
     },
     {
-      ch: 9, cam: { p: [30, 21, 36], l: [9, 3, -10], fov: 40, d: 4, orbit: 0.012 },
+      ch: 9, cam: { p: [8, 21, 50], l: [8, 3, -10], fov: 40, d: 4, orbit: 0.012 },
       panel: {
         pos: 'p-left', html: box(`${kick('Formats &amp; local adaptation')}
         <table class="dt r"><thead><tr><th></th><th>INDIA · ZARA KURLA</th><th>SINGAPORE</th></tr></thead><tbody>
@@ -516,7 +548,7 @@
     /* ============================== FILE 10 ============================== */
     {
       ch: 10, card: { file: 'FILE 10 / 10', kicker: 'RECOMMENDATIONS', title: 'The Play', sub: 'Three changes at Zara Kurla would improve service, appearance and queues' },
-      cam: { p: [-4, 33, 30], l: [-8, 2, -12], fov: 42, d: 4, orbit: 0.01 },
+      cam: { p: [-4, 33, 30], l: [-2, 2, -10], fov: 42, d: 4, orbit: 0.01 },
       panel: {
         pos: 'p-wide-r', html: box(`${kick('Three moves')}
         <table class="dt r"><thead><tr><th>#</th><th>RECOMMENDATION</th><th>MANAGEMENT CONCEPT</th><th>EXPECTED IMPACT</th></tr></thead><tbody>
@@ -530,7 +562,7 @@
       notes: '<p>Each recommendation names the action, the Principles of Management concept it applies, and the expected impact. Recommendation 3 is a suggestion from the assistant, not a group finding.</p>',
     },
     {
-      ch: 10, cam: { p: [-3.6, 8.6, -3.4], l: [-6, 5.2, -15], fov: 50, via: [[0, 13, -5]], d: 4.6, push: 0.4 },
+      ch: 10, cam: { p: [4.0, 8.8, -1.5], l: [-3, 5.2, -11], fov: 50, via: [[2, 13, -4]], d: 4.6, push: 0.4 },
       st: { roof: 1, spread: 1 }, tw: { spread: [4.5, 3.2] },
       panel: {
         pos: 'p-right', html: box(`${kick('Move 01 · Organising + managing diversity')}${hl('Spread the team <em>across the floor</em>')}
@@ -547,8 +579,8 @@
       note: 'Recommendation 1 comes from the group’s own visit.', src: SRC_VISIT,
     },
     {
-      ch: 10, cam: { p: [-7.6, 1.75, -6.0], l: [-12.2, 1.0, -11.6], fov: 44, via: [[-3, 6.2, -4], [-3.5, 2.0, -4.5]], d: 5, push: 0.35 },
-      st: { roof: 1, tidy: 1, focus: [-11.5, 0.02, -11], focusOn: 1, kn: 35.6 }, tw: { tidy: [2.6, 3.4] },
+      ch: 10, cam: { p: [-8.0, 1.75, -3.4], l: [-12.2, 1.0, -7.6], fov: 44, via: [[12.8, 6.4, 9.6], [12.8, 2.0, 9.6], [-4, 1.8, 0]], d: 7, push: 0.35 },
+      st: { roof: 1, tidy: 1, focus: [-11.5, 0.02, -7.6], focusOn: 1, kn: 35.6 }, tw: { tidy: [2.6, 3.4] },
       panel: {
         pos: 'p-right', html: box(`${kick('Move 02 · Controlling')}${hl('Reset the rail, <em>often</em>')}
         <div class="tx r">Check and tidy clothes often, removing items with dust or marks.</div>
@@ -559,7 +591,7 @@
       note: 'Recommendation 2 comes from the group’s own visit.', src: SRC_VISIT,
     },
     {
-      ch: 10, cam: { p: [7.4, 2.9, -11.2], l: [-1.6, 1.0, -22.6], fov: 46, d: 3.4, push: 0.5 },
+      ch: 10, cam: { p: [12, 2.9, -9], l: [4.5, 1.0, -22.6], fov: 46, d: 3.4, push: 0.5 },
       st: { open: 6, queue: 4, focusOn: 0 }, tw: { open: [2.6, 2.4], queue: [4.5, 3.4] },
       panel: {
         pos: 'p-left', html: box(`${kick('Move 03 · Controlling')} ${hl('Open more counters <em>at busy times</em>')}
@@ -568,7 +600,7 @@
         <div class="tx r">Open more staffed counters at busy times. <b>Expected impact: shorter queues and a smoother checkout.</b></div>
         <div class="items" style="margin-top:12px">${it('', 'A starting point for the group to confirm', TAG.ai)}</div>`),
       },
-      pins: [{ p: [0, 1.4, -23.2], k: 'Move 03', v: 'More counters open → shorter queue', dx: 50, dy: -90, warm: true }],
+      pins: [{ p: [5.5, 1.4, -23.2], k: 'Move 03', v: 'More counters open → shorter queue', dx: 50, dy: -90, warm: true }],
       note: 'Recommendation 3 is an AI-suggested starting point for the group to confirm.', src: SRC_VISIT,
     },
 
@@ -589,14 +621,38 @@
         </div>`),
       },
       pins: [
-        { p: [0, 1.4, -23.2], k: '03', v: 'Counters & queues', dx: -60, dy: -50 },
-        { p: [10, 6.7, -25.6], k: '04', v: 'Self-checkout', dx: 50, dy: -60 },
-        { p: [-15.6, 6.2, -16], k: '05', v: 'Staff near trial rooms', dx: -60, dy: -50 },
-        { p: [-11.5, 1.3, -11], k: '03', v: 'Rail standards', dx: -70, dy: 50 },
-        { p: [0, 10.3, 6.2], k: '01 · 06', v: 'One global system', dx: 60, dy: -60, warm: true },
+        { p: [5.5, 1.4, -23.2], k: '03', v: 'Counters & queues', dx: -60, dy: -50 },
+        { p: [9, 6.7, -26.0], k: '04', v: 'Self-checkout', dx: 50, dy: -60 },
+        { p: [-2.5, 6.2, -10], k: '05', v: 'Staff near trial rooms', dx: -60, dy: -50 },
+        { p: [-11.5, 1.3, -7.6], k: '03', v: 'Rail standards', dx: -70, dy: 50 },
+        { p: [1, 10.3, 0.8], k: '01 · 06', v: 'One global system', dx: 60, dy: -60, warm: true },
       ],
       src: 'Sources as cited on each file',
       notes: '<p>Pull the threads together: the system is strong, but the store floor shows controlling and diversity gaps that management can fix locally.</p>',
+    },
+    /* ---- NEW: evidence ledger ---- */
+    {
+      ch: 11, cam: { p: [-34, 30, 42], l: [4, 3, -9], fov: 40, d: 4, orbit: 0.01 },
+      st: { solid: 0.35, wire: 1, lights: 0.6 },
+      panel: {
+        pos: 'p-center', delay: 1800, html: box(`${kick('Evidence ledger')}${hl('What is verified, and what is not')}
+        <div class="ledger-grid r">
+          <div class="tile">${TAG.verified}<div class="n" style="margin:10px 0 8px">9</div><span>Store, mall level, lift, signs, finishes, counters, plan location</span></div>
+          <div class="tile">${TAG.inferred}<div class="n" style="margin:10px 0 8px">11</div><span>Outline, three levels, stair, entrance, corridor, staircase block</span></div>
+          <div class="tile">${TAG.unknown}<div class="n" style="margin:10px 0 8px">4</div><span>Heights, tenants next door, any central void, the mall exterior</span></div>
+          <div class="tile">${TAG.conflict}<div class="n" style="margin:10px 0 8px">1</div><span>Level 1 departments: lift sign vs crew recollection</span></div>
+        </div>
+        <div class="tx r" style="margin-top:10px">27 rows in the 3 Dec 2026 ledger; two rows mix a verified sign with an inferred position. <b>No dimension in the model is verified.</b></div>
+        <div class="lbl r" style="margin-top:12px">STILL NEEDED BEFORE ANY 1:1 CLAIM</div>
+        <div class="items">
+          ${it('', 'A dimensioned, authorised plan or survey of levels −1, 0 and 1; ceiling heights')}
+          ${it('', 'Verified entrance, lift and stair positions; the department on each level')}
+          ${it('', 'Dated photos of the lower level, entrance and corridor; the mall directory map')}
+        </div>`),
+      },
+      note: DISC,
+      src: 'Source: docs/EVIDENCE-LEDGER.md · compiled 3 Dec 2026',
+      notes: '<p>Summarise the ledger: what we can stand behind, what we inferred, what we do not know, and the one open conflict. Close by naming the missing data that would let us claim scale.</p>',
     },
     {
       ch: 11, cam: { p: [-40, 40, 52], l: [0, 3, -10], fov: 40, d: 5, orbit: 0.01 },
@@ -624,7 +680,8 @@
           <p><b>DPIIT</b> (2019) — foreign-investment policy (background).</p>
           <p><b>Zara</b> (n.d.); <b>Zara India</b> (n.d.-a, n.d.-b, n.d.-c); <b>Zara Singapore</b> (n.d.-a, n.d.-b). Prices read 1 Dec 2026.</p>
           <p><b>Scholar Commons</b> (n.d.); <b>Bright &amp; Cortes</b> (2019); <b>Institute for Strategy &amp; Competitiveness</b> (n.d.).</p>
-          <p><b>About the visuals</b> — the 3D store is a conceptual model, not an architectural plan. Materials follow our photographs and Zara’s public store-design language; zone placement is illustrative. People in the model are anonymous figures. Exhibits A–F are the group’s own photographs.</p>
+          <p><b>Zara India store locator</b> — ZARA PHOENIX MARKET, Kurla West (read 3 Dec 2026). <b>Phoenix Marketcity Mumbai</b> brand page (read 3 Dec 2026). <b>© OpenStreetMap contributors</b> (ODbL). <b>India Retailing</b> (2023), UNIQLO opening at Phoenix Marketcity. <b>Crew recollection</b> of the lower level, 3 Dec 2026.</p>
+          <p><b>About the visuals</b> — the 3D store is a ${DISC}. The outline is traced from the photographed evacuation plan (no scale); the lower level, entrance, lift, stair and surroundings are inferred or illustrative; neighbouring units are anonymous. Materials follow our photographs. People in the model are anonymous figures. Exhibits A–F are the group’s own photographs.</p>
           <p><b>Ratings</b> — SWOT, Five Forces and strategy labels are our analysis. ESG figures are group-wide. Recommendation 3 is AI-suggested, for the group to confirm.</p>
         </div>`),
       },

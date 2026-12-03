@@ -4,7 +4,8 @@ A cinematic 3D briefing built from the group's "Zara POM Project Deck".
 OPEN
   Double-click index.html (Chrome or Edge recommended). Press F for fullscreen.
   Keep this whole folder together (lib/, js/, css/, evidence/).
-  Works offline; with internet it also loads the display fonts (Bodoni Moda, Inter, JetBrains Mono).
+  Fully offline: the display fonts are bundled in fonts/ (SIL Open Font License).
+  If double-clicking index.html shows a blank page, serve the folder: py -3 -m http.server 8765 --bind 127.0.0.1, then open http://127.0.0.1:8765/
 
 CONTROLS (a presentation clicker also works)
   → / Space / PageDown / click    next beat
@@ -17,8 +18,10 @@ CONTROLS (a presentation clicker also works)
   H                                hide the HUD
   F                                fullscreen
 
-STRUCTURE (36 beats, about 15–20 minutes)
-  Prologue     title → blueprint draws → extrudes to 3D → materialises
+STRUCTURE (38 beats, about 15–20 minutes)
+  Prologue     title → blueprint draws → three levels (−1, 0, 1) extrude → materialises
+               → evidence protocol → "Within 50 metres" (surroundings, radius from a
+               provisional reference point)
   File 01      The Target        corporate overview
   File 02      The Terrain       8 environment forces
   File 03      The Edge          SWOT, Five Forces, generic strategy, ESG
@@ -29,10 +32,12 @@ STRUCTURE (36 beats, about 15–20 minutes)
   File 08      The Price         India vs Singapore assortment and pricing
   File 09      The Network       formats and local adaptation
   File 10      The Play          three recommendations, animated in the store
-  Debrief      x-ray model with key findings → title → sources
+  Debrief      x-ray model with key findings → evidence ledger → title → sources
 
 TIPS
   Each beat's camera move takes 3–7 s; wait for the text before advancing.
   Pressing → during a move simply starts the next move from where the camera is.
   If a laptop struggles, the page lowers its render resolution automatically.
-  The store is a CONCEPTUAL model, not an architectural plan (said on screen too).
+  The store is a PHOTO-INFORMED RECONSTRUCTION, not an architectural plan or verified 1:1
+  replica (said on screen too). See docs/EVIDENCE-LEDGER.md for what is verified,
+  inferred, unknown or in conflict.
