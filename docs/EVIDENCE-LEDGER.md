@@ -39,9 +39,9 @@ Lift-sign reading (S1, enlarged): top to bottom it reads MAN (no number) · WOMA
 | Self-checkout on level 1 | VERIFIED (sign) | S1 | Exact position in the plan is unknown |
 | Fitting rooms and returns on level 1 | VERIFIED (sign) | S1 | Positions INFERRED: the two rows of small cells in S3 are read as fitting rooms |
 | Lift serves the store's levels | VERIFIED | S1, S4 | Position in the plan is UNKNOWN |
-| Stair between levels | INFERRED | S3 shows a circular stair at the east end of the curved frontage | The straight atrium stair in the original briefing is **not evidenced** |
+| Stair between levels | INFERRED | S3 shows a circular stair at the right-hand end of the curved frontage (as the plan is drawn) | The straight atrium stair in the original briefing is **not evidenced** |
 | Central atrium / floor void | UNKNOWN, probably none | S3 shows a regular grid of bays and no void on level 1 | The original briefing's atrium is illustrative |
-| Level-1 outline: main block + west wing; curved frontage whose centre lies on the mall side | INFERRED | S3 | Traced from an oblique, unscaled photo |
+| Level-1 outline: main block + left wing (as drawn); curved frontage whose centre lies on the mall side | INFERRED | S3 | Traced from an oblique, unscaled photo |
 | Level 0 and −1 outlines same as level 1 | INFERRED (assumption) | none | No plan of these levels |
 | Overall size ≈ 36 m × 39 m per level | INFERRED (rough) | S3, assuming a fitting-room pitch of 1.3–1.5 m | Not measured. **Do not quote as dimensions** |
 | Floor-to-floor height ≈ 5 m; clear height ≈ 4.6 m | UNKNOWN | none | Carried over from the briefing's model |
@@ -52,8 +52,8 @@ Lift-sign reading (S1, enlarged): top to bottom it reads MAN (no number) · WOMA
 | Entrance ramp | INFERRED | S7 (visit account) | Not photographed; position UNKNOWN |
 | Diwali poster outside | INFERRED | S7 | Not photographed |
 | Evacuation plan location | VERIFIED (self-reported) | S3 "YOU ARE HERE" | The marker is on the curved frontage, mid-length. The original model placed it beside the lift (CONFLICT, corrected) |
-| Mall staircase block north-west of the store, outside it | INFERRED | S3 ("STAIRCASE BLOCK") | |
-| Exit route along the frontage to the west | INFERRED | S3 arrows + EXIT | |
+| Mall staircase block at the rear-left of the store (as drawn), outside it | INFERRED | S3 ("STAIRCASE BLOCK") | |
+| Exit route along the frontage to the left (as drawn) | INFERRED | S3 arrows + EXIT | |
 | Neighbouring tenants | UNKNOWN | S10 lists other ground-floor fashion brands but no adjacency; S11 places "Greensole" about 26 m east of the store pin (level 0, undated, unverified) | No brand names are shown on neighbouring units |
 | Mall exterior within 50 m | UNKNOWN, probably none | S11: the store pin is inside the mall building outline, 56 m from its nearest edge | Pin and OSM outline accuracy are unknown (likely ±10 m or worse) |
 
