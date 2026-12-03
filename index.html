@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operation Thread — ZARA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/briefing.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="fx-vignette"></div>
+<canvas id="fx-grain"></canvas>
+<div id="lb-top" class="lb"></div>
+<div id="lb-bot" class="lb"></div>
+
+<div id="pins"></div>
+<div id="labels"></div>
+<div id="stage"></div>
+
+<div id="hud">
+  <div class="hud-tl">
+    <div class="hud-op">OPERATION&nbsp;THREAD</div>
+    <div class="hud-loc">ZARA · PHOENIX MARKETCITY · KURLA, MUMBAI</div>
+  </div>
+  <div class="hud-tr">
+    <span class="rec"><i></i>REC</span>
+    <span id="tc">00:00:00:00</span>
+    <span id="cueno">01 / 01</span>
+  </div>
+  <div class="hud-bl">
+    <div id="note"></div>
+    <div id="src"></div>
+  </div>
+  <div class="hud-br" id="keys">→ / SPACE next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; F fullscreen &nbsp;·&nbsp; M sound &nbsp;·&nbsp; N notes &nbsp;·&nbsp; H hide HUD</div>
+  <div id="progress"></div>
+</div>
+
+<div id="card"><div class="card-in">
+  <div class="card-file"></div>
+  <div class="card-rule"></div>
+  <div class="card-kicker"></div>
+  <div class="card-title"></div>
+  <div class="card-sub"></div>
+</div></div>
+
+<div id="notes"><div class="notes-h">PRESENTER NOTES <span>N to close</span></div><div id="notes-body"></div></div>
+<div id="black"></div>
+
+<div id="boot">
+  <div class="boot-in">
+    <div class="boot-mark">ZARA</div>
+    <div class="boot-line"><span id="boot-bar"></span></div>
+    <div class="boot-txt" id="boot-txt">ASSEMBLING CONCEPTUAL STORE MODEL…</div>
+  </div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/store.js"></script>
+<script src="js/story.js"></script>
+<script src="js/engine.js"></script>
+</body>
+</html>
