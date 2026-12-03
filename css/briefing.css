@@ -280,3 +280,11 @@ table.dt{width:100%;border-collapse:collapse}
 @media (max-width:1099px){
   .p-left,.p-right,.p-top-l,.p-top-r{width:clamp(340px,40vw,520px)}
 }
+
+/* short screens (720p projectors): give side panels more height and tighten type so nothing scrolls */
+@media (max-height:820px){
+  .p-left,.p-right,.p-top-l,.p-top-r{top:calc(var(--lb) + 64px);bottom:calc(var(--lb) + 104px);width:clamp(340px,34vw,540px)}
+  .box .hl{font-size:clamp(20px,1.9vw,30px);margin-bottom:12px}
+  .box .tx,.box .it .t{font-size:15px;line-height:1.38}
+  .box .it{margin-bottom:8px}
+}
