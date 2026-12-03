@@ -173,6 +173,7 @@
         const on = OPEN_ORDER.indexOf(i) < open;
         c.scr.material = on ? S.M.screenOn : S.M.screenOff;
         c.staff.visible = on;
+        c.cust.visible = on;                       // one customer being served per open counter
         c.on = on;
       });
     }
@@ -572,6 +573,7 @@
     if (slowFor > 1500 && DPR > 1) { DPR = Math.max(1, DPR - 0.25); renderer.setPixelRatio(DPR); slowFor = 0; }
     updateTweens(now);
     apply(now);
+    S.camPos.copy(camera.position);
     updateWalkers(now);
     updateCamera(now);
     vo.cur += (vo.t - vo.cur) * (1 - Math.exp(-Math.min(0.1, dt / 1000) * 2.2));

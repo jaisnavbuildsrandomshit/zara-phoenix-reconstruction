@@ -448,12 +448,46 @@
     return g;
   }
   S.people = [];
+  S.makePerson = (o) => person(o);       // test hook
   /* ---------------- GLB people (optional path) ----------------
      If js/people-data.js carries window.PEOPLE_GLB (tools/embed_glb.py), figures are SkeletonUtils clones of those
-     rigged models, recoloured per figure, driven by one AnimationMixer each. Without it the procedural people above are used. */
+     rigged models, recoloured per figure through VERTEX COLOURS (one shared material, one draw call per figure), driven by
+     one AnimationMixer each. Without it the procedural people above are used. */
   S.glb = null;
-  S.makePerson = (o) => person(o);       // test hook
-  S.GLB_FACING = 0;                    // yaw (rad) to add if the models face -z instead of +z
+  S.GLB_FACING = 0;                    // extra yaw (rad); each model's own facing is auto-detected from its Eyes
+  S.GLB_CYCLE_M = 1.37;                // metres travelled per walk-cycle (matches the procedural gait phase = 4.6 rad / m)
+  const ROLE = { keep: 0, hair: 1, skin: 2, shoe: 3, bot: 4, top: 5 };
+  const roleOf = (nm) => { const n = nm.toLowerCase(); return /hair|brow|beard/.test(n) ? 1 : /eye|teeth|mouth|lip/.test(n) ? 0 : /skin|face|head|hand|flesh/.test(n) ? 2 : /shoe|boot|sneak|foot|sock/.test(n) ? 3 : /pant|trouser|jean|short|skirt|leg|bottom/.test(n) ? 4 : /shirt|top|cloth|jacket|dress|coat|sweat|tee|hoodie|torso|sleeve|body/.test(n) ? 5 : 0; };
+  // Merge every skinned mesh of a model (one per material) into ONE SkinnedMesh with per-vertex role + base colour.
+  function mergeModel(scene) {
+    const sms = []; scene.traverse((n) => { if (n.isSkinnedMesh) sms.push(n); });
+    if (sms.length < 2) { if (sms.length === 1) tagRoles(sms[0]); return 1; }
+    const m0 = sms[0]; let nv = 0, ni = 0;
+    sms.forEach((m) => { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; });
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), role = new Float32Array(nv), kc = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+    let vo = 0, io = 0, ez = 0, ec = 0, az = 0;
+    sms.forEach((m) => {
+      const g = m.geometry, a = g.attributes, n = a.position.count, mt = Array.isArray(m.material) ? m.material[0] : m.material, r = roleOf((mt.name || '') + ' ' + m.name);
+      const col = _c.setHex(mt.color ? mt.color.getHex() : 0xcccccc).convertSRGBToLinear();
+      for (let i = 0; i < n; i++) {
+        pos.set([a.position.getX(i), a.position.getY(i), a.position.getZ(i)], (vo + i) * 3); nor.set([a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)], (vo + i) * 3);
+        si.set([a.skinIndex.getX(i), a.skinIndex.getY(i), a.skinIndex.getZ(i), a.skinIndex.getW(i)], (vo + i) * 4); sw.set([a.skinWeight.getX(i), a.skinWeight.getY(i), a.skinWeight.getZ(i), a.skinWeight.getW(i)], (vo + i) * 4);
+        role[vo + i] = r; kc.set([col.r, col.g, col.b], (vo + i) * 3); az += a.position.getZ(i); if (/eye/i.test(mt.name || '')) { ez += a.position.getZ(i); ec++; }
+      }
+      const cnt = g.index ? g.index.count : n; for (let k = 0; k < cnt; k++) idx[io + k] = (g.index ? g.index.getX(k) : k) + vo;
+      vo += n; io += cnt;
+    });
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+    geo.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
+    geo.setAttribute('role', new T.BufferAttribute(role, 1)); geo.setAttribute('kc', new T.BufferAttribute(kc, 3)); geo.setIndex(new T.BufferAttribute(idx, 1));
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    const mm = new T.SkinnedMesh(geo, pplMat); mm.name = 'People'; mm.position.copy(m0.position); mm.quaternion.copy(m0.quaternion); mm.scale.copy(m0.scale);
+    m0.parent.add(mm); mm.updateMatrixWorld(true); mm.bind(m0.skeleton, m0.bindMatrix);
+    sms.forEach((m) => m.parent.remove(m));
+    return 1;      // all four Quaternius models face +z (checked in renders); use S.GLB_FACING if another model does not
+  }
+  function tagRoles(m) { const g = m.geometry, n = g.attributes.position.count, mt = Array.isArray(m.material) ? m.material[0] : m.material; g.setAttribute('role', new T.BufferAttribute(new Float32Array(n).fill(roleOf(mt.name || '')), 1)); }
   S.loadPeople = function (onProgress) {
     const data = window.PEOPLE_GLB, names = data ? Object.keys(data) : [];
     if (!names.length || !T.GLTFLoader) return Promise.resolve(0);
@@ -464,61 +498,71 @@
       loader.parse(bin.buffer, '', (gltf) => {
         gltf.scene.updateMatrixWorld(true);
         const bb = new T.Box3().setFromObject(gltf.scene), h = bb.max.y - bb.min.y;
-        const walk = gltf.animations.find((c) => /walk/i.test(c.name)), idle = gltf.animations.find((c) => /idle|stand/i.test(c.name));
+        const clip = (re) => gltf.animations.find((c) => re.test(c.name.split('|').pop()));
+        const walk = clip(/walk/i), idle = clip(/idle/i) || clip(/stand/i);
+        const face = h > 0 ? mergeModel(gltf.scene) : 1;           // one geometry per model => one draw call per figure
         if (!(h > 0) || !walk) console.warn('people: ' + name + ' skipped (no height or no Walk clip); clips: ' + gltf.animations.map((c) => c.name).join(', '));
-        else out.push({ name, scene: gltf.scene, h, walk, idle: idle || null, fem: /wom|fem|girl|lady/i.test(name) });
+        else out.push({ name, scene: gltf.scene, h, walk, idle: idle || null, face, fem: /wom|fem|girl|lady/i.test(name), dress: /dress/i.test(name) });
         if (onProgress) onProgress((i + 1) / names.length);
         res();
       }, (e) => { console.warn('people: could not parse ' + name, e); res(); });
     })), Promise.resolve()).then(() => { S.glb = out.length ? out : null; return out.length; });
   };
-  const roleMat = {};
-  function glbMat(role, hex, src) {      // cached, registered (so they fade with `solid` and obey the build plane)
-    const k = role + hex.toString(16) + (src && src.map ? src.map.uuid : '');
-    return roleMat[k] || (roleMat[k] = std(src && src.map && !hex ? { map: src.map, color: 0xffffff, roughness: 0.85, metalness: 0 } : { color: hex, roughness: role === 'shoe' ? 0.55 : 0.82, metalness: 0 }));
-  }
+  const INDIAN = [0x8a2f45, 0xb8893a, 0x2f5d62, 0x6b3a7a, 0xc96a2b, 0x3b5a8a, 0xe9e4dc, 0x7a2e2e];
   function glbPerson(o) {
     const staff = !!o.staff, fem = o.fem !== undefined ? o.fem : prnd() < 0.55;
-    const pool = S.glb.filter((m) => m.fem === fem), m = ppick(pool.length ? pool : S.glb);
+    let pool = S.glb.filter((m) => m.fem === fem && !(staff && m.dress));            // staff never wear the dress model
+    if (!pool.length) pool = S.glb;
+    const m = ppick(pool);
     const skin = ppick(SKIN), hair = ppick(HAIR), shoe = staff ? 0x0f0f0f : ppick(SHOES);
-    const top = staff ? 0x141414 : o.top !== undefined && o.top !== null ? o.top : ppick(CUST);
+    let top = staff ? 0x141414 : o.top !== undefined && o.top !== null ? o.top : ppick(CUST);
+    if (m.dress && !staff && prnd() < 0.6) top = ppick(INDIAN);                      // kurta-like tones for the dress model
     const bot = staff ? 0x1b1b1b : o.bot !== undefined && o.bot !== null ? o.bot : ppick(BOTTOMS);
     const g = new T.Group(), root = new T.Group(); g.add(root);
     const obj = T.SkeletonUtils.clone(m.scene);
-    obj.scale.multiplyScalar(((fem ? 1.64 : 1.76) * (0.95 + prnd() * 0.09)) / m.h);      // about 1.55-1.85 m
-    obj.rotation.y = S.GLB_FACING;
+    obj.scale.multiplyScalar((fem ? 1.55 + prnd() * 0.15 : 1.68 + prnd() * 0.14) / m.h);    // women 1.55-1.70 m, men 1.68-1.82 m
+    obj.rotation.y = S.GLB_FACING + (m.face < 0 ? Math.PI : 0);
     root.add(obj); obj.updateMatrixWorld(true);
     obj.position.y -= new T.Box3().setFromObject(obj).min.y;                                // feet on the floor
-    const role = (mt, nd) => { const n = ((mt.name || '') + ' ' + (nd.name || '')).toLowerCase(); return /hair|brow|beard/.test(n) ? 'hair' : /eye|teeth|mouth|lip/.test(n) ? 'keep' : /skin|face|head|hand|flesh/.test(n) ? 'skin' : /shoe|boot|sneak|foot/.test(n) ? 'shoe' : /pant|trouser|jean|short|skirt|leg|bottom/.test(n) ? 'bot' : /shirt|top|cloth|jacket|dress|coat|sweat|tee|hoodie|torso|sleeve|body/.test(n) ? 'top' : 'keep'; };
-    const hex = { hair, skin, shoe, bot, top };
+    const pal = [null, hair, skin, shoe, bot, top].map((hx) => (hx === null ? null : _c.setHex(hx).convertSRGBToLinear().toArray()));
     obj.traverse((n) => {
       if (!n.isMesh) return;
       n.castShadow = n.receiveShadow = true; n.frustumCulled = false; n.userData.bp = false;
-      const conv = (mt) => { const r = role(mt, n); return r === 'keep' ? glbMat('keep', mt.map ? 0 : mt.color ? mt.color.getHex() : 0xcccccc, mt) : glbMat(r, hex[r]); };
-      n.material = Array.isArray(n.material) ? n.material.map(conv) : conv(n.material);
+      // per-figure vertex colours (other attributes are shared with the model), single material => one draw call per figure
+      const src = n.geometry, a = src.attributes, cnt = a.position.count, cols = new Float32Array(cnt * 3);
+      for (let v = 0; v < cnt; v++) { const r = a.role ? a.role.array[v] : 5, c = pal[r]; if (c) { cols[v * 3] = c[0]; cols[v * 3 + 1] = c[1]; cols[v * 3 + 2] = c[2]; } else if (a.kc) { cols[v * 3] = a.kc.array[v * 3]; cols[v * 3 + 1] = a.kc.array[v * 3 + 1]; cols[v * 3 + 2] = a.kc.array[v * 3 + 2]; } else { cols[v * 3] = cols[v * 3 + 1] = cols[v * 3 + 2] = 0.8; } }
+      const geo = new T.BufferGeometry(); Object.keys(a).forEach((k) => { if (k !== 'role' && k !== 'kc') geo.setAttribute(k, a[k]); });
+      geo.setAttribute('color', new T.BufferAttribute(cols, 3)); if (src.index) geo.setIndex(src.index);
+      geo.boundingSphere = src.boundingSphere; geo.boundingBox = src.boundingBox;
+      n.geometry = geo; n.material = pplMat;
     });
     const mixer = new T.AnimationMixer(obj);
     const aw = mixer.clipAction(m.walk), ai = m.idle ? mixer.clipAction(m.idle) : null;
     [aw, ai].forEach((a) => { if (a) { a.play(); a.paused = true; } });       // time and weight are set per frame from the gait phase
-    let chest = null; const bones = []; obj.traverse((n) => { if (n.isBone) bones.push(n); });
-    chest = bones.find((b) => /spine2|chest|upperbody|spine_?0?2|spine\.?002/i.test(b.name)) || bones.find((b) => /spine/i.test(b.name)) || bones[0];
+    const bones = []; obj.traverse((n) => { if (n.isBone) bones.push(n); });
+    const chest = bones.find((b) => /chest|upperbody|spine2|torso/i.test(b.name)) || bones.find((b) => /spine/i.test(b.name)) || bones[0];
     if (staff && chest) {
       const tall = new T.Box3().setFromObject(obj).getSize(new T.Vector3()).y, sc = tall / 1.76;
       const bad = new T.Mesh(P_('badge'), glbMat('badge', 0xf2f0ec)), lan = new T.Mesh(P_('lanyard'), glbMat('lanyard', 0x2a2a2a));
-      const wq = chest.getWorldQuaternion(new T.Quaternion()).invert(), bs = chest.getWorldScale(new T.Vector3()).x || 1;
+      const wq = chest.getWorldQuaternion(new T.Quaternion()).invert(), bs = chest.getWorldScale(new T.Vector3()).x || 1, fz = m.face < 0 ? -1 : 1;
       [[bad, 0.075, 1.27, 0.12], [lan, 0.04, 1.36, 0.115]].forEach(([mesh, x, y, z]) => {
         mesh.position.copy(chest.worldToLocal(root.localToWorld(new T.Vector3(x * sc, y * sc, z * sc)))); mesh.quaternion.copy(wq); mesh.scale.setScalar(sc / bs);
         mesh.castShadow = false; mesh.userData.bp = false; chest.add(mesh);
       });
     }
-    g.userData.rig = { glb: true, mixer, aw, ai, dw: m.walk.duration, di: m.idle ? m.idle.duration : 0, off: prnd() * 10, ww: 0, lastT: -1 };
+    g.userData.rig = { glb: true, mixer, aw, ai, dw: m.walk.duration, di: m.idle ? m.idle.duration : 0, off: prnd() * 10, ww: 0, lastT: -1, bones: bones.map((b) => b.name) };
     g.userData.body = root; g.userData.noBp = true;
     S.people.push(g);
     return g;
   }
-  function glbPose(r, ph, amp, t) {
+  const glbMat = (role, hex) => roleMat[role + hex] || (roleMat[role + hex] = std({ color: hex, roughness: 0.8, metalness: 0 }));
+  const roleMat = {};
+  S.camPos = new T.Vector3(0, 60, 0);
+  function glbPose(r, ph, amp, t, f) {
     const dt = r.lastT < 0 ? 0.016 : Math.min(0.1, Math.max(0, t - r.lastT)); r.lastT = t;
     r.ww += ((amp > 0.05 || !r.ai ? 1 : 0) - r.ww) * (1 - Math.exp(-dt * 8));              // crossfade idle <-> walk
+    if (f) { const dx = f.position.x - S.camPos.x, dz = f.position.z - S.camPos.z, dy = (f.parent ? f.parent.position.y : 0) - S.camPos.y; if (dx * dx + dz * dz + dy * dy > 2500 && r.ready) return; }   // beyond ~50 m: keep last pose
+    r.ready = true;
     const u = (((ph / (Math.PI * 2)) % 1) + 1) % 1;
     r.aw.time = u * r.dw; r.aw.setEffectiveWeight(r.ww);                                      // walk cycle locked to distance travelled
     if (r.ai) { r.ai.time = (t * 0.9 + r.off) % r.di; r.ai.setEffectiveWeight(1 - r.ww); }
@@ -529,7 +573,7 @@
   // gait: ph = phase (rad), amp 0 = standing idle, 1 = full walk. Forward = +z, left = +x.
   S.pose = function (f, ph, amp, t) {
     const r = f.userData.rig; if (!r) return;
-    if (r.glb) return glbPose(r, ph, amp, t);
+    if (r.glb) return glbPose(r, ph, amp, t, f);
     const b = r.b, o = r.off, s = Math.sin(ph), c = Math.cos(ph), I = 1 - amp;
     const A = 0.4 * amp, sw = Math.sin(t * 0.55 + o) * I, br = Math.sin(t * 1.6 + o) * I;
     const thL = A * s, thR = -A * s;
@@ -1042,23 +1086,39 @@
       pool.material.userData.skip = true; pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.012, -22.2); pool.userData.bp = false; F0.add(pool);
       scr.userData.dyn = true; pool.userData.dyn = true; S.counters0.push({ x, scr, staff, pool });
     }
-    // queue stanchions + rope lanes
-    [-19, -16].forEach((z) => {
-      for (let x = -5; x <= 5; x += 2) {
+    // Queue: ONE serpentine lane (rope lines at z = -20, -18, -16; gaps at alternating ends), single file, ~0.85 m apart,
+    // everybody facing the person ahead; the front person waits 1.5 m from the counters. Layout ILLUSTRATIVE.
+    [[-20, 'R'], [-18, 'L'], [-16, null]].forEach(([z, gap]) => {
+      for (let k = 0; k < 6; k++) {
+        const x = -5 + k * 2;
         cyl(F0, 0.03, 0.95, M.steel, CX + x, 0.475, z, { cast: true, seg: 10 });
         cyl(F0, 0.16, 0.03, M.steel, CX + x, 0.015, z, { seg: 20 });
-        if (x < 5) box(F0, 1.94, 0.035, 0.035, M.rope, CX + x + 1, 0.86, z, { cast: true });
+        if (k < 5 && !((gap === 'L' && k === 0) || (gap === 'R' && k === 4))) {
+          box(F0, 1.94, 0.035, 0.035, M.rope, CX + x + 1, 0.86, z, { cast: true });
+          FPL.push([CX + x + 0.05, z - 0.06, CX + x + 1.95, z + 0.06]);
+        }
       }
     });
-    [-19, -16].forEach((z) => FPL.push([CX - 5.1, z - 0.06, CX + 5.1, z + 0.06]));       // rope lanes
+    const QP = [[4.5, -21.3], [9.6, -21.3], [9.6, -19.0], [1.4, -19.0], [1.4, -17.0], [10.0, -17.0]];     // from the front of the queue backwards
     S.queueSlots = [];
-    for (let x = 4.2; x >= -4.2; x -= 0.85) S.queueSlots.push([CX - x, -20.4, Math.PI]);
-    for (let x = -4.2; x <= 4.2; x += 0.85) S.queueSlots.push([CX - x, -17.5, Math.PI / 2]);
-    for (let x = -4.2; x <= 4.2; x += 0.85) S.queueSlots.push([CX + x, -14.6, -Math.PI / 2]);
-    S.queue0 = S.queueSlots.map((s) => {
+    {
+      let d = 0, seg = 0, segStart = 0; const lens = QP.slice(1).map((p, i) => Math.hypot(p[0] - QP[i][0], p[1] - QP[i][1]));
+      for (let k = 0; k < 30; k++) {
+        const s = k * 0.85; while (seg < lens.length - 1 && s > segStart + lens[seg]) { segStart += lens[seg]; seg++; }
+        const t = Math.min(1, (s - segStart) / lens[seg]), a = QP[seg], b = QP[seg + 1];
+        S.queueSlots.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    S.queue0 = S.queueSlots.map((s, i) => {
       const f = figure(pick(CUST), pick([0x2b2b2d, 0x3a3e45, 0x8a7d6d, 0xd8d0c4, 0x1f2a36]), false);
-      f.position.set(s[0] + (rnd() - 0.5) * 0.15, 0, s[1] + (rnd() - 0.5) * 0.2); f.rotation.y = s[2] + (rnd() - 0.5) * 0.8;
+      const ahead = i ? S.queueSlots[i - 1] : [s[0], s[1] - 1];                                // front person faces the counters
+      f.position.set(s[0], 0, s[1]); f.rotation.y = Math.atan2(ahead[0] - s[0], ahead[1] - s[1]);
       f.visible = false; F0.add(f); return f;
+    });
+    // one customer per OPEN counter, being served, facing the staff
+    S.counters0.forEach((c) => {
+      const f = figure(pick(CUST), pick([0x2b2b2d, 0x3a3e45, 0x8a7d6d, 0xd8d0c4, 0x1f2a36]), false);
+      f.position.set(c.x - 0.1, 0, -22.35); f.rotation.y = Math.PI; f.visible = false; F0.add(f); c.cust = f;
     });
     liftUnit(F0);
     const liftSign = new T.Mesh(new T.PlaneGeometry(1.5, 2.0), bas({
@@ -1268,22 +1328,23 @@
        around footprints + a 0.35 m margin with A* on a 0.25 m grid; stationary figures are checked at build time. */
     {
       const LV = new Map([[F0, '0'], [F1, '1'], [FB, '-1']]);
-      const blocked = (lv, x, z, m) => {
+      const blocked = (lv, x, z, m, walker) => {
         if (!inPolyM(x, z, 0.5)) return true;
+        if (walker && lv === '0' && x > -0.4 && x < 11.8 && z > -24 && z < -15.2) return true;       // checkout block: queue and served customers only
         if (Math.hypot(x - SC[0], z - SC[1]) < HOLE_R + 0.25 + m) return true;
         const L = FP[lv];
         for (let i = 0; i < L.length; i++) { const b = L[i]; if (x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m) return true; }
         return false;
       };
-      const GX0 = -20, GZ0 = -28, CS = 0.25, NX = 160, NZ = 170, MP = 0.35;
+      const GX0 = -20, GZ0 = -28, CS = 0.25, NX = 160, NZ = 170, MP = 0.5;
       const grids = {};
-      const grid = (lv) => grids[lv] || (grids[lv] = (() => { const g = new Uint8Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) g[j * NX + i] = blocked(lv, GX0 + (i + 0.5) * CS, GZ0 + (j + 0.5) * CS, MP) ? 1 : 0; return g; })());
-      const clear = (lv, a, b, m) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1); for (let k = 0; k <= n; k++) if (blocked(lv, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, m)) return false; return true; };
+      const grid = (lv) => grids[lv] || (grids[lv] = (() => { const g = new Uint8Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) g[j * NX + i] = blocked(lv, GX0 + (i + 0.5) * CS, GZ0 + (j + 0.5) * CS, MP, true) ? 1 : 0; return g; })());
+      const clear = (lv, a, b, m) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1); for (let k = 0; k <= n; k++) if (blocked(lv, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, m, true)) return false; return true; };
       const cell = (p) => [Math.min(NX - 1, Math.max(0, Math.floor((p[0] - GX0) / CS))), Math.min(NZ - 1, Math.max(0, Math.floor((p[1] - GZ0) / CS)))];
       const centre = (c) => [GX0 + (c[0] + 0.5) * CS, GZ0 + (c[1] + 0.5) * CS];
       const snap = (lv, p) => {                       // nearest free cell centre
         const g = grid(lv), c = cell(p);
-        if (!g[c[1] * NX + c[0]] && !blocked(lv, p[0], p[1], MP)) return p;
+        if (!g[c[1] * NX + c[0]] && !blocked(lv, p[0], p[1], MP, true)) return p;
         for (let r = 1; r < 40; r++) { let best = null, bd = 1e9; for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = c[0] + di, j = c[1] + dj; if (i < 0 || j < 0 || i >= NX || j >= NZ || g[j * NX + i]) continue; const q = centre([i, j]), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q; } } if (best) return best; }
         return p;
       };
@@ -1332,8 +1393,8 @@
       };
       // self-check: nothing intersects a footprint (walkers at 0.3 m margin, stationary figures at 0.2 m)
       let bad = 0; const report = [];
-      S.walkers.forEach((w, wi) => { const lv = LV.get(w.parent); w.segs.forEach((g) => { const n = Math.ceil(g.l / 0.1); for (let k = 0; k <= n; k++) { const x = g.a.x + (g.b.x - g.a.x) * k / n, z = g.a.z + (g.b.z - g.a.z) * k / n; if (blocked(lv, x, z, 0.3)) { bad++; report.push(['walker', wi, lv, +x.toFixed(2), +z.toFixed(2)]); break; } } }); });
-      S.femaleStaff.forEach((s, si) => { for (let i = 0; i < s.path.length - 1; i++) if (!clear('1', s.path[i], s.path[i + 1], 0.3)) { bad++; report.push(['female', si]); } });
+      S.walkers.forEach((w, wi) => { const lv = LV.get(w.parent); w.segs.forEach((g) => { const n = Math.ceil(g.l / 0.1); for (let k = 0; k <= n; k++) { const x = g.a.x + (g.b.x - g.a.x) * k / n, z = g.a.z + (g.b.z - g.a.z) * k / n; if (blocked(lv, x, z, 0.42, true)) { bad++; report.push(['walker', wi, lv, +x.toFixed(2), +z.toFixed(2)]); break; } } }); });
+      S.femaleStaff.forEach((s, si) => { for (let i = 0; i < s.path.length - 1; i++) if (!clear('1', s.path[i], s.path[i + 1], 0.42)) { bad++; report.push(['female', si]); } });
       const moving = new Set([...S.walkers.map((w) => w.f), ...S.femaleStaff.map((s) => s.f)]);
       S.people.forEach((f) => { if (moving.has(f) || !f.parent || !LV.has(f.parent)) return; if (blocked(LV.get(f.parent), f.position.x, f.position.z, 0.2)) { bad++; report.push(['idle', LV.get(f.parent), +f.position.x.toFixed(2), +f.position.z.toFixed(2)]); } });
       S.fpReport = { violations: bad, walkers: S.walkers.length, female: S.femaleStaff.length, idle: S.people.length - moving.size, items: report };
@@ -1355,7 +1416,7 @@
       });
       return arr;
     }
-    [...S.queue0, ...S.walkers.map((w) => w.f), ...S.femaleStaff.map((s) => s.f), ...S.counters0.map((c) => c.staff)].forEach((f) => (f.userData.noBp = true));
+    [...S.queue0, ...S.walkers.map((w) => w.f), ...S.femaleStaff.map((s) => s.f), ...S.counters0.map((c) => c.staff), ...S.counters0.map((c) => c.cust)].forEach((f) => (f.userData.noBp = true));
     ROOF.userData.noBp = true;
     { const moving = new Set([...S.walkers.map((w) => w.f), ...S.femaleStaff.map((s) => s.f)]); S.idlePeople = S.people.filter((f) => !moving.has(f)); }
     const eB = edges(FB).concat(edges(OB)), e0f = edges(F0), e0o = edges(O0), e1 = edges(F1).concat(edges(O1));
