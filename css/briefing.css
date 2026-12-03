@@ -241,3 +241,21 @@ table.dt{width:100%;border-collapse:collapse}
 #boot-bar{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--paper);transition:width .4s}
 .boot-txt{margin-top:16px;font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:var(--faint)}
 .boot-txt b{color:var(--warm);font-weight:400}
+
+/* evidence status tags (verified / inferred / unknown / conflict) */
+.tag.verified{border-color:#7f9a8a;color:#a9c4b4}
+.tag.inferred{border-color:var(--warm);color:var(--warm)}
+.tag.unknown{border-style:dashed;border-color:rgba(241,238,232,.3);color:var(--faint)}
+.tag.conflict{border-color:#a4574f;color:#d1877e}
+
+/* count tiles: label + big Bodoni numeral */
+.ledger-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1vw,18px)}
+.ledger-grid .tile{border-top:1px solid var(--line);padding-top:12px}
+.ledger-grid .tile .lbl{display:block;margin-bottom:8px}
+.ledger-grid .tile .n{font-family:var(--serif);font-size:clamp(30px,3.3vw,62px);line-height:1;letter-spacing:-.01em;color:var(--paper)}
+
+/* level labels, e.g. L−1 · L0 · L1 */
+.lvl-tag{font-family:var(--mono);font-size:clamp(9px,.7vw,11.5px);letter-spacing:.2em;color:var(--warm);white-space:nowrap}
+
+/* persistent low-contrast disclosure line */
+.disclosure{font-family:var(--mono);font-size:clamp(10px,.78vw,12.5px);letter-spacing:.12em;line-height:1.5;color:rgba(241,238,232,.6);text-transform:uppercase}

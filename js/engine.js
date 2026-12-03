@@ -20,6 +20,7 @@
       new Promise((r) => setTimeout(r, 2500)),
     ]);
   } catch (e) { /* offline: system fonts */ }
+  try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* offline: system fonts */ }
   bootBar.style.width = '35%';
 
   const canvas = $('#gl');
@@ -43,7 +44,7 @@
   const scene = S.build(renderer);
   scene.background = new T.Color(0x060606);
   scene.fog = new T.Fog(0x060606, 95, 230);
-  S.F1.position.y = 5;
+  S.F1.position.y = 5; S.FB.position.y = -5; S.WFB.position.y = -5; S.WF1.position.y = 5; S.OL['-1'].position.y = -5; S.OL['1'].position.y = 5;
   bootBar.style.width = '75%';
 
   const camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 600);
@@ -69,7 +70,7 @@
   bootBar.style.width = '100%';
 
   /* ---------- apply state to scene ---------- */
-  let lastSolid = -1, lastLights = -1, lastTidy = -1, lastOpen = -1, lastQueue = -1;
+  let lastShadow = '', lastSolid = -1, lastLights = -1, lastTidy = -1, lastOpen = -1, lastQueue = -1;
   const OPEN_ORDER = [3, 4, 2, 5, 1, 6, 0, 7];
   const cOn = new T.Color(0xffffff), cOff = new T.Color(0x1d1d1d), cDim = new T.Color(0x9a9a9a);
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), s4 = new T.Vector3(1, 1, 1), p4 = new T.Vector3();
@@ -93,11 +94,13 @@
     S.PLAN.geometry.setDrawRange(0, n);
     S.planMat.opacity = P.planOp; S.PLAN.visible = P.planOp > 0.002 && n > 0;
     S.gridMat.opacity = P.grid * 0.32;
-    // extrusion (floor 0 rises, then floor 1 stacks)
-    const e0 = Math.max(0.001, ease(clamp(P.extrude * 2))), e1 = Math.max(0.001, ease(clamp(P.extrude * 2 - 1)));
-    S.WF0.scale.y = e0; S.WF1.scale.y = e1; S.WF1.position.y = 5;
-    S.WF1.visible = P.extrude > 0.5;
-    S.F0.scale.y = e0; S.F1.scale.y = e1;
+    // extrusion (level -1 rises first, then level 0, then level 1 stacks)
+    const eB = Math.max(0.001, ease(clamp(P.extrude * 3))), e0 = Math.max(0.001, ease(clamp(P.extrude * 3 - 1))), e1 = Math.max(0.001, ease(clamp(P.extrude * 3 - 2)));
+    S.WFB.scale.y = eB; S.WF0.scale.y = e0; S.WF1.scale.y = e1;
+    S.WF0.visible = P.extrude > 0.33; S.WF1.visible = P.extrude > 0.66;
+    S.FB.scale.y = eB; S.F0.scale.y = e0; S.F1.scale.y = e1;
+    S.OL['-1'].scale.y = eB; S.OL['0'].scale.y = e0; S.OL['1'].scale.y = e1;
+    S.ringMat.opacity = 0.65 * P.solid * smooth(14, 30, camera.position.y);
     S.wireMat.opacity = P.wire * 0.8; S.WIRE.visible = P.wire > 0.002;
     setSolid(P.solid);
     S.ROOF.visible = P.roof > 0.5;
@@ -111,12 +114,15 @@
     renderer.toneMappingExposure = 0.78 + 0.1 * L;
     if (Lq !== lastLights) {
       lastLights = Lq;
-      const d = S.downlights; for (let i = 0; i < d.n; i++) d.mesh.setColorAt(i, L > d.th[i] ? cOn : cOff); d.mesh.instanceColor.needsUpdate = true;
+      [S.downlights, S.downlightsB].forEach((d) => { for (let i = 0; i < d.n; i++) d.mesh.setColorAt(i, L > d.th[i] ? cOn : cOff); d.mesh.instanceColor.needsUpdate = true; });
       const l = S.leds; for (let i = 0; i < l.n; i++) l.mesh.setColorAt(i, L > l.th[i] ? cOn : cOff); l.mesh.instanceColor.needsUpdate = true;
     }
-    // shadow window (keeps floor-1 objects from shadowing floor 0)
-    if (Math.abs(Ls.key.shadow.camera.near - P.kn) > 0.01) {
-      Ls.key.shadow.camera.near = P.kn > 20 ? 35.6 : 5; Ls.key.shadow.camera.updateProjectionMatrix();
+    // shadow window: only the level in view casts, so one level never throws shadows onto another
+    const shMode = P.kn >= 50 ? 'B' : P.kn > 20 ? '0' : 'all';
+    if (shMode !== lastShadow) {
+      lastShadow = shMode;
+      const on = { B: shMode === 'B', 0: shMode !== 'B', 1: shMode === 'all' };
+      for (const k in S.casters) S.casters[k].forEach((o) => (o.castShadow = on[k]));
     }
     // counters
     const open = Math.round(P.open);
