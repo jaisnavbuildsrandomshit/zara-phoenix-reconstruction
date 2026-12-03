@@ -3,7 +3,7 @@ A cinematic 3D briefing built from the group's "Zara POM Project Deck".
 
 OPEN
   Double-click index.html (Chrome or Edge recommended). Press F for fullscreen.
-  Keep this whole folder together (lib/, js/, css/, evidence/).
+  Keep this whole folder together (lib/, js/, css/, evidence/, fonts/).
   Fully offline: the display fonts are bundled in fonts/ (SIL Open Font License).
   If double-clicking index.html shows a blank page, serve the folder: py -3 -m http.server 8765 --bind 127.0.0.1, then open http://127.0.0.1:8765/
 
@@ -18,10 +18,11 @@ CONTROLS (a presentation clicker also works)
   H                                hide the HUD
   F                                fullscreen
 
-STRUCTURE (38 beats, about 15–20 minutes)
-  Prologue     title → blueprint draws → three levels (−1, 0, 1) extrude → materialises
-               → evidence protocol → "Within 50 metres" (surroundings, radius from a
-               provisional reference point)
+STRUCTURE (39 beats, about 15–20 minutes)
+  Prologue     title → blueprint draws from the rear-left corner → three levels (−1, 0, 1)
+               → level −1 lit cut-away → store builds from the ground up (level by level,
+               lights and people come in) → evidence protocol → "Within 50 metres"
+               (surroundings, radius from a provisional reference point)
   File 01      The Target        corporate overview
   File 02      The Terrain       8 environment forces
   File 03      The Edge          SWOT, Five Forces, generic strategy, ESG

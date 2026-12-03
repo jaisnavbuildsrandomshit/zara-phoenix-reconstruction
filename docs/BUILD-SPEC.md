@@ -1,5 +1,7 @@
 # Build spec: three-level shell and 50 m surroundings
 
+> Historical spec, 3 Dec 2026. Superseded in places: no exploded view, no lvB state, no ledger.html; levels follow extrude/solid plus a clip (build-plane) state.
+
 Read `docs/EVIDENCE-LEDGER.md` first. Every new element carries one evidence status: VERIFIED, INFERRED, UNKNOWN or CONFLICT.
 
 ## Coordinate frame
