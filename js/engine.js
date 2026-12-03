@@ -36,11 +36,18 @@
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.physicallyCorrectLights = true;      // candela / lux units; intensities are tuned for this (store.js mkSpot, S.lights)
+  renderer.toneMappingExposure = 1.0;
+  renderer.localClippingEnabled = true;          // rising build plane (P.clip)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
 
   await new Promise((r) => setTimeout(r, 30));
+  if (window.PEOPLE_GLB && Object.keys(window.PEOPLE_GLB).length) {        // optional rigged people (tools/embed_glb.py); falls back to procedural figures
+    bootTxt.textContent = 'LOADING PEOPLE MODELS…';
+    try { await S.loadPeople((k) => { bootBar.style.width = (35 + 35 * k) + '%'; }); } catch (e) { console.warn('people models failed, using procedural figures', e); S.glb = null; }
+    bootTxt.textContent = 'ASSEMBLING PHOTO-INFORMED STORE MODEL…';
+  }
   const scene = S.build(renderer);
   scene.background = new T.Color(0x060606);
   scene.fog = new T.Fog(0x060606, 95, 230);
@@ -53,26 +60,33 @@
   camera.lookAt(curLook);
 
   /* ---------- states (cascade) ---------- */
-  const DEF = { plan: 0, planOp: 0, grid: 0, extrude: 0, wire: 0, solid: 0, lights: 0, roof: 0, open: 3, queue: 12, spread: 0, tidy: 0, focusOn: 0, lb: 0, kn: 5 };
+  const DEF = { clip: 0, plan: 0, planOp: 0, grid: 0, extrude: 0, wire: 0, solid: 0, lights: 0, roof: 0, open: 3, queue: 12, spread: 0, tidy: 0, focusOn: 0, lb: 0, kn: 5 };
   const STATES = []; const CAMS = [];
   let prevSt = { ...DEF, focus: [0, 0, 0] }, prevCam = cues[0].cam;
   cues.forEach((c) => { prevSt = { ...prevSt, ...(c.st || {}) }; STATES.push(prevSt); prevCam = c.cam || prevCam; CAMS.push(prevCam); });
 
   const P = { ...DEF };
+  // panel-aware framing: shift the rendered frame so the look-at subject sits in the free part of the screen
+  const vo = { cur: 0, t: 0 }, VO = 0.16;
+  const panelShift = (pos) => (/^p-(left|wide-l|top-l)$/.test(pos || '') ? -VO : /^p-(right|wide-r)$/.test(pos || '') ? VO : 0);   // fraction of width; - moves the subject right
   const tw = {};
   const focusCur = new T.Vector3(), focusFrom = new T.Vector3(), focusTo = new T.Vector3();
   let focusT0 = 0;
 
   /* ---------- pre-compile shaders (avoid hitches) ---------- */
+  // build plane: solids show below it, the blueprint wireframe above it (heights set in apply())
+  const planeS = new T.Plane(new T.Vector3(0, -1, 0), 99), planeW = new T.Plane(new T.Vector3(0, 1, 0), 99);
+  S.allMats.forEach((m) => { m.clippingPlanes = [planeS]; m.clipShadows = true; });
+  S.wireMat.clippingPlanes = [planeW];
   S.solidGroups.forEach((g) => (g.visible = true));
   S.ROOF.visible = true;
   renderer.compile(scene, camera);
   bootBar.style.width = '100%';
 
   /* ---------- apply state to scene ---------- */
-  let lastShadow = '', lastSolid = -1, lastLights = -1, lastTidy = -1, lastOpen = -1, lastQueue = -1;
+  let lastPlan = -1, lastShadow = '', lastSolid = -1, lastTidy = -1, lastOpen = -1, lastQueue = -1;
   const OPEN_ORDER = [3, 4, 2, 5, 1, 6, 0, 7];
-  const cOn = new T.Color(0xffffff), cOff = new T.Color(0x1d1d1d), cDim = new T.Color(0x9a9a9a);
+  const cOn = new T.Color(0xffffff), cBlack = new T.Color(0x000000), cOff = new T.Color(0x1d1d1d), cDim = new T.Color(0x9a9a9a);
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), s4 = new T.Vector3(1, 1, 1), p4 = new T.Vector3();
 
   function setSolid(v) {
@@ -90,9 +104,27 @@
   }
   function apply(now) {
     // 2D plan
-    const n = Math.floor((P.plan * S.planCount) / 2) * 2;
-    S.PLAN.geometry.setDrawRange(0, n);
-    S.planMat.opacity = P.planOp; S.PLAN.visible = P.planOp > 0.002 && n > 0;
+    // each segment grows from its start to its end; a sliding window of segments draws at once, spreading from the corner
+    if (P.plan !== lastPlan) {
+      lastPlan = P.plan;
+      const ps = S.planSeg, arr = S.PLAN.geometry.attributes.position.array, o = ps.o, w = ps.w;
+      for (let i = 0; i < ps.n; i++) {
+        const t = clamp((P.plan - (i / ps.n) * (1 - w)) / w), b = i * 6;
+        arr[b + 3] = o[b] + (o[b + 3] - o[b]) * t; arr[b + 4] = o[b + 1]; arr[b + 5] = o[b + 2] + (o[b + 5] - o[b + 2]) * t;
+      }
+      S.PLAN.geometry.attributes.position.needsUpdate = true;
+    }
+    S.PLAN.geometry.setDrawRange(0, P.plan > 0 ? S.planSeg.n * 2 : 0);
+    S.planMat.opacity = P.planOp; S.PLAN.visible = P.planOp > 0.002 && P.plan > 0;
+    // build plane height (m): level -1 floor is y = -5, level 1 roof ~ 10.6
+    const built = P.clip >= 0.9995, bh = built ? 99 : -5.4 + 16.4 * P.clip;
+    planeS.constant = bh; planeW.constant = built ? 99 : -bh;
+    S.ceilB.visible = S.downlightsB.mesh.visible = S.downlightsB.halo.visible = S.downlightsB.trim.visible = bh > 0.2;      // open-topped lower level while cut away
+    const sv = !built && P.clip > 0.002;
+    S.scan.g.visible = sv; S.scan.g.position.y = bh;
+    const sa = sv ? Math.min(1, P.clip / 0.04) * (1 - smooth(0.9, 0.9995, P.clip)) : 0;
+    S.scan.mats[0].opacity = 0.95 * sa; S.scan.mats[1].opacity = 0.35 * sa; S.scan.disc.opacity = 0.05 * sa;
+    const lf = (y0) => (built ? 1 : smooth(y0, y0 + 5.6, bh)), LV = [lf(-5), lf(0), lf(5)];   // lights come up level by level with the build
     S.gridMat.opacity = P.grid * 0.32;
     // extrusion (level -1 rises first, then level 0, then level 1 stacks)
     const eB = Math.max(0.001, ease(clamp(P.extrude * 3))), e0 = Math.max(0.001, ease(clamp(P.extrude * 3 - 1))), e1 = Math.max(0.001, ease(clamp(P.extrude * 3 - 2)));
@@ -105,18 +137,27 @@
     setSolid(P.solid);
     S.ROOF.visible = P.roof > 0.5;
     // lights
-    const L = P.lights, Lq = Math.round(L * 200) / 200;
-    const Ls = S.lights;
-    Ls.hemi.intensity = 0.05 + 0.13 * L;
-    Ls.key.intensity = 0.12 + 0.98 * L;
-    Ls.pts.forEach((p) => (p.intensity = 1.0 * L));
-    Ls.pOut.intensity = 0.25 + 0.65 * L;
-    renderer.toneMappingExposure = 0.78 + 0.1 * L;
-    if (Lq !== lastLights) {
-      lastLights = Lq;
-      [S.downlights, S.downlightsB].forEach((d) => { for (let i = 0; i < d.n; i++) d.mesh.setColorAt(i, L > d.th[i] ? cOn : cOff); d.mesh.instanceColor.needsUpdate = true; });
-      const l = S.leds; for (let i = 0; i < l.n; i++) l.mesh.setColorAt(i, L > l.th[i] ? cOn : cOff); l.mesh.instanceColor.needsUpdate = true;
-    }
+    const L = P.lights, Ls = S.lights;
+    Ls.hemi.intensity = Ls.hemi.userData.base * (0.3 + 0.7 * L);
+    Ls.key.intensity = Ls.key.userData.base * (0.1 + 0.9 * L);
+    // spots 0-2 level 0, 3-5 level 1, 6-7 level -1; each follows its own level's build progress
+    Ls.spots.forEach((p, i) => (p.intensity = p.userData.base * L * (i < 3 ? LV[1] : i < 6 ? LV[2] : LV[0])));
+    Ls.pOut.intensity = Ls.pOut.userData.base * (0.25 + 0.75 * L) * (0.3 + 0.7 * LV[1]);
+    renderer.toneMappingExposure = 0.92 + 0.08 * L;
+    S.rimU.value = 0.1 * L;
+    // subtle interior haze: shorter fog and a level-tinted colour when the camera is inside the store (falls off toward the far corners)
+    const ins = 1 - smooth(8, 20, camera.position.y), warm = smooth(4.2, 6.5, camera.position.y) * (1 - smooth(11, 14, camera.position.y));
+    scene.fog.near = 95 + (16 - 95) * ins; scene.fog.far = 230 + (95 - 230) * ins;
+    scene.fog.color.setRGB(0.024 + 0.02 * ins + 0.015 * warm * ins, 0.024 + 0.02 * ins + 0.005 * warm * ins, 0.024 + 0.022 * ins - 0.01 * warm * ins);
+    S.glow.forEach((g) => (g.m.opacity = g.k * L * LV[g.lvl] * P.solid));
+    S.emis.forEach((e) => (e.m.emissiveIntensity = e.k * L * LV[e.lvl]));
+    [S.downlightsB, S.downlights, S.leds].forEach((d, k) => {
+      const Ld = L * LV[k], Lq = Math.round(Ld * 200) / 200;
+      if (Lq === d.lastL) return;
+      d.lastL = Lq;
+      for (let i = 0; i < d.n; i++) { const on = Ld > d.th[i]; d.mesh.setColorAt(i, on ? cOn : cOff); d.halo.setColorAt(i, on ? cOn : cBlack); }
+      d.mesh.instanceColor.needsUpdate = true; d.halo.instanceColor.needsUpdate = true;
+    });
     // shadow window: only the level in view casts, so one level never throws shadows onto another
     const shMode = P.kn >= 50 ? 'B' : P.kn > 20 ? '0' : 'all';
     if (shMode !== lastShadow) {
@@ -135,16 +176,16 @@
         c.on = on;
       });
     }
-    S.counters0.forEach((c) => { c.pool.material.opacity = c.on ? 0.18 * L * P.solid : 0; });
+    S.counters0.forEach((c) => { c.pool.material.opacity = c.on ? 0.07 * L * P.solid : 0; });
     const qn = Math.round(P.queue);
     if (qn !== lastQueue) { lastQueue = qn; S.queue0.forEach((f, i) => (f.visible = i < qn)); }
     // female staff (positions near trial rooms → spread on floor)
     const sp = P.spread;
     S.femaleStaff.forEach((s, i) => {
-      const k = smooth(i * 0.12, 0.76 + i * 0.12, sp);
-      s.f.position.set(s.a[0] + (s.b[0] - s.a[0]) * k, 0, s.a[1] + (s.b[1] - s.a[1]) * k);
+      const k = smooth(i * 0.12, 0.76 + i * 0.12, sp), pa = S.pathAt(s.path, k);      // follows the routed polyline, never through fixtures
+      s.f.position.set(pa.x, 0, pa.z);
       const moving = k > 0.01 && k < 0.99;
-      s.f.rotation.y = moving ? Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]) : (k >= 0.99 ? Math.PI * 0.85 : Math.PI / 2);
+      s.f.rotation.y = moving ? pa.yaw : (k >= 0.99 ? Math.PI * 0.85 : Math.PI / 2);
       S.pose(s.f, now * 6.5 + i, moving ? 1 : 0, now);
     });
     // untidy rack
@@ -170,7 +211,7 @@
     const pulse = 1 + Math.sin(now * 2.2) * 0.04; R.g.scale.set(pulse, 1, pulse);
     Ls.spot.position.set(focusCur.x + 1.5, focusCur.y + 4.3, focusCur.z + 2);
     Ls.spot.target.position.copy(focusCur);
-    Ls.spot.intensity = P.focusOn * 1.4 * L;
+    Ls.spot.intensity = P.focusOn * Ls.spot.userData.base * L;
     document.documentElement.style.setProperty('--lb', P.lb > 0.5 ? '8vh' : '0vh');
   }
 
@@ -191,6 +232,7 @@
     for (const f of S.idlePeople) {
       if (f.visible && f.parent && f.parent.visible) S.pose(f, 0, 0, now);
     }
+    S.updateBlobs();
   }
 
   /* ---------- camera director ---------- */
@@ -362,7 +404,7 @@
     setTargets(i, !adjacent || !dirFwd);
     const moveMs = move.dur * 1000;
     // panels
-    stage.querySelectorAll('.panel').forEach((p) => { p.classList.add('out'); p.classList.remove('in'); setTimeout(() => p.remove(), 420); });
+    stage.querySelectorAll('.panel').forEach((p) => { p.classList.add('out'); p.classList.remove('in'); p.style.transition = 'opacity .2s'; p.style.opacity = 0; setTimeout(() => p.remove(), 260); });   // leaving panels (e.g. the title's big ZARA) vanish fast, so no ghost lingers over the 3D view
     card.classList.remove('on');
     const useCard = c.card && dirFwd && adjacent;
     if (useCard) {
@@ -374,7 +416,9 @@
       later(() => card.classList.remove('on'), 3300);
     }
     const pd = c.panel && c.panel.delay !== undefined ? c.panel.delay : useCard ? 3700 : Math.min(moveMs * 0.55 + 250, 2600);
+    vo.t = useCard ? 0 : c.panel ? panelShift(c.panel.pos) : 0;
     if (c.panel) {
+      if (useCard) later(() => (vo.t = panelShift(c.panel.pos)), pd);
       later(() => {
         const el = document.createElement('div'); el.className = 'panel ' + c.panel.pos; el.innerHTML = c.panel.html; stage.appendChild(el);
         el.getBoundingClientRect(); setTimeout(() => revealPanel(el), 40);
@@ -530,6 +574,8 @@
     apply(now);
     updateWalkers(now);
     updateCamera(now);
+    vo.cur += (vo.t - vo.cur) * (1 - Math.exp(-Math.min(0.1, dt / 1000) * 2.2));
+    if (Math.abs(vo.cur) > 0.0005) camera.setViewOffset(innerWidth, innerHeight, vo.cur * innerWidth, 0, innerWidth, innerHeight); else camera.clearViewOffset();
     renderer.render(scene, camera);
     projectAll();
     drawGrain();
@@ -538,8 +584,8 @@
     requestAnimationFrame(frame);
   }
   // expose for testing / debugging
-  window.BRIEF = { jump(i) { go(i); const now = clock.getElapsedTime(); move.t0 = now - move.dur - 0.01; arriveAt = now; for (const k in tw) tw[k].t0 = now - tw[k].dur - 1; }, stats: () => { const s = { ...STATS, avg: STATS.sum / STATS.n, calls: renderer.info.render.calls }; Object.assign(STATS, { n: 0, slow: 0, max: 0, sum: 0 }); return s; }, get fps() { return 1000 / ema; }, renderer, go, get cur() { return cur; }, P, camera, cues };
+  window.BRIEF = { jump(i) { go(i); const now = clock.getElapsedTime(); move.t0 = now - move.dur - 0.01; arriveAt = now; for (const k in tw) tw[k].t0 = now - tw[k].dur - 1; }, stats: () => { const s = { ...STATS, avg: STATS.sum / STATS.n, calls: renderer.info.render.calls }; Object.assign(STATS, { n: 0, slow: 0, max: 0, sum: 0 }); return s; }, get fps() { return 1000 / ema; }, renderer, go, get cur() { return cur; }, P, camera, cues, vo };
   go(0);
   frame();
-  setTimeout(() => { $('#boot').classList.add('gone'); $('#black').style.opacity = '0'; }, 400);
+  setTimeout(() => { $('#boot').classList.add('gone'); $('#black').style.opacity = '0'; setTimeout(() => ($('#boot').style.display = 'none'), 1400); }, 400);
 })();

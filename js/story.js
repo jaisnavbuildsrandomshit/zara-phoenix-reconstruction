@@ -54,7 +54,7 @@
     },
     {
       ch: 0, cam: { p: [1, 62, 4], l: [0, 0, -8], fov: 42, d: 3.2, orbit: 0 },
-      st: { grid: 1, plan: 1, planOp: 1, lb: 1 }, tw: { plan: [7.5, 0.6], grid: [2.5, 0] },
+      st: { grid: 1, plan: 1, planOp: 1, lb: 1 }, tw: { plan: [9, 0.5], grid: [2.5, 0] },
       panel: { pos: 'p-top-l', delay: 1200, html: box(`${kick('Schematic 01 · Photo-informed reconstruction')}${hl('Reconstructing the target')}<div class="tx r">The outline is traced from the posted evacuation plan (Exhibit C), which has no scale ${TAG.inferred} Materials follow our photographs. <b>Not an architectural plan or a verified 1:1 replica</b> — zone, lift and entrance positions are illustrative.</div>`) },
       labels: [
         { p: [1, 0, 3.4], t: 'ENTRANCE · position inferred' }, { p: [CXC, 0, -23.2], t: 'STAFFED COUNTERS' }, { p: [CXC, 0, -17.6], t: 'QUEUE LANES' },
@@ -74,11 +74,27 @@
       src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
       notes: '<p>Three levels, drawn as wireframe so all can be seen. Level 0 and 1 come from the lift sign and the posted plan; level −1 comes only from a crew recollection and is inferred. Level 1 departments conflict between the sign and the recollection — say so rather than pick one.</p>',
     },
+    /* ---- NEW: level -1, lit and solid (the build pauses here; levels 0 and 1 stay as wireframe above the cut) ---- */
+    {
+      ch: 0, cam: { p: [-25, 22, 31], l: [0, -3.6, -9], fov: 40, d: 5, orbit: -0.012 },
+      st: { solid: 1, wire: 1, lights: 1, clip: 0.3, roof: 0, kn: 60, planOp: 0, grid: 0.25 },
+      tw: { clip: [4.4, 0.2], solid: [0.2, 0], lights: [0.4, 0.2], grid: [2, 0] },
+      panel: { pos: 'p-top-l', delay: 3400, html: box(`${kick('Level −1 · lit and solid · inferred')}${hl('The lower level, built first')}
+        <div class="tx r">Levels 0 and 1 stay as wireframe above the cut so the lower level can be seen lit. It is drawn only from a crew recollection: “the bottom is women and kids” ${TAG.inferred}</div>
+        <div class="items" style="margin-top:8px">
+          ${it('', 'The lift sign lists <b>Kids</b> with no floor number, so the model puts Woman and Kids on this level', TAG.photo + TAG.inferred)}
+          ${it('', 'The sign’s second Woman digit reads “1”; a “−1” would match the recollection exactly', TAG.conflict)}
+          ${it('', 'Finish, ceiling height and the stair landing are not known', TAG.unknown)}
+        </div>`) },
+      labels: [{ p: [-9, -2.6, -8], t: 'WOMAN RACKS · illustrative' }, { p: [8, -2.6, -16], t: 'KIDS RACKS · illustrative' }, { p: [-18.4, -2.7, 3], t: 'LEVEL −1 · inferred' }],
+      src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
+      notes: '<p>The build pauses at the lowest level. Say what the evidence is: the lift sign lists Kids without a floor number, and the crew recalls the bottom floor as women and kids. The digit on the sign reads “1”, not “−1” — that is a conflict we keep, not resolve. Finish and heights are unknown.</p>',
+    },
     {
       ch: 0, cam: { p: [-27, 17, 34], l: [0, 3.5, -8], fov: 40, d: 5, orbit: -0.016 },
-      st: { solid: 1, wire: 0, lights: 1, planOp: 0, grid: 0, lb: 0 }, tw: { solid: [3.5, 0.4], wire: [3.5, 1.8], lights: [4.5, 2.4], grid: [2, 0] },
+      st: { solid: 1, wire: 0, lights: 1, planOp: 0, grid: 0, lb: 0, clip: 1, kn: 5 }, tw: { clip: [6.6, 0.3], solid: [0.2, 0], wire: [0.3, 6.6], lights: [0.5, 0], grid: [2, 0] },
       panel: {
-        pos: 'p-top-l', delay: 3800, html: box(`${kick('Evidence protocol')}${hl('Every claim carries its source')}
+        pos: 'p-top-l', delay: 6000, html: box(`${kick('Evidence protocol')}${hl('Every claim carries its source')}
         <div class="items">
           ${it('', 'Visible in our photographs', TAG.photo)}
           ${it('', 'Our own account of the visit', TAG.visit)}
@@ -99,7 +115,7 @@
         <div class="items">
           ${it('', 'Radius measured from a <b>provisional reference point</b>, not a verified entrance', TAG.inferred)}
           ${it('', 'Mall corridor and the edge of the void, from the dashed arc on the plan', TAG.inferred)}
-          ${it('', 'Mall staircase block north-west of the store', TAG.inferred)}
+          ${it('', 'Mall staircase block at the rear-left of the store', TAG.inferred)}
           ${it('', 'Neighbouring units are anonymous placeholders; tenants and positions not known', TAG.unknown)}
           ${it('', 'The mall exterior is not modelled — probably outside the radius', TAG.unknown)}
         </div>`) },
@@ -420,7 +436,7 @@
       notes: '<p>Change and innovation: self-checkout alongside staffed counters. Technology adds capacity, but has not replaced people.</p>',
     },
     {
-      ch: 6, cam: { p: [-2.6, 8.6, 0.2], l: [-9, 5.5, -8], fov: 52, d: 3.6, orbit: 0.006 },
+      ch: 6, cam: { p: [-2.6, 8.6, 1.2], l: [-9, 5.5, -8], fov: 52, d: 3.6, orbit: 0.006 },
       panel: {
         pos: 'p-right', html: box(`${kick('Managing diversity · language &amp; access')}${hl('Three languages. <em>Step-free.</em>')}
         <div class="lang r"><span><small>ENGLISH</small>English</span><span><small>HINDI</small>हिन्दी</span><span><small>MARATHI</small>मराठी</span></div>
