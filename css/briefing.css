@@ -71,7 +71,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#050505;color:var(--
 .p-wide-r{right:3.2vw}
 .p-wide-l .box,.p-wide-r .box{max-height:62vh}
 .p-bottom{left:50%;bottom:calc(var(--lb) + 74px);transform:translateX(-50%);width:min(80vw,1400px)}
-.p-center{left:50%;top:50%;transform:translate(-50%,-50%);width:min(78vw,1360px)}
+.p-center{left:50%;top:50%;transform:translate(-50%,-50%);width:min(78vw,1360px);max-width:calc(100vw - 6.4vw);max-height:calc(100vh - 2*var(--lb) - 120px);display:flex;flex-direction:column}
 .p-title{inset:0;display:flex;align-items:center;justify-content:center;text-align:center}
 
 .r{opacity:0;transform:translateY(16px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
@@ -290,3 +290,12 @@ table.dt{width:100%;border-collapse:collapse}
 /* presentation surface: never show scrollbars anywhere */
 *{scrollbar-width:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* very small viewports (e.g. a docked preview pane): panels never exceed the screen; fitPanel shrinks the text */
+.p-left,.p-right,.p-top-l,.p-top-r{max-width:calc(100vw - 6.4vw)}
+.p-wide-l,.p-wide-r{max-width:calc(100vw - 6.4vw)}
+@media (max-width:700px){.p-left,.p-right,.p-top-l,.p-top-r{width:auto;left:3.2vw;right:3.2vw}}
+@media (max-height:520px){
+  .p-left,.p-right,.p-top-l,.p-top-r{top:calc(var(--lb) + 34px);bottom:calc(var(--lb) + 52px)}
+  .p-wide-l .box,.p-wide-r .box{max-height:calc(100vh - 2*var(--lb) - 90px)}
+}
