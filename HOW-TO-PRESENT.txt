@@ -1,0 +1,38 @@
+OPERATION THREAD — ZARA, Phoenix Marketcity, Kurla
+A cinematic 3D briefing built from the group's "Zara POM Project Deck".
+
+OPEN
+  Double-click index.html (Chrome or Edge recommended). Press F for fullscreen.
+  Keep this whole folder together (lib/, js/, css/, evidence/).
+  Works offline; with internet it also loads the display fonts (Bodoni Moda, Inter, JetBrains Mono).
+
+CONTROLS (a presentation clicker also works)
+  → / Space / PageDown / click    next beat
+  ← / PageUp / right-click         previous beat
+  1–9, 0                           jump to File 01–10
+  Home / End                       first / last beat
+  N                                presenter notes (on-screen, for rehearsal)
+  M                                cinematic music + sound effects on/off (off by default)
+  B or .                           blackout (pause the room)
+  H                                hide the HUD
+  F                                fullscreen
+
+STRUCTURE (36 beats, about 15–20 minutes)
+  Prologue     title → blueprint draws → extrudes to 3D → materialises
+  File 01      The Target        corporate overview
+  File 02      The Terrain       8 environment forces
+  File 03      The Edge          SWOT, Five Forces, generic strategy, ESG
+  File 04      The Crew          organising and controlling (Exhibits A, B)
+  File 05      The Atmosphere    culture, ethics and CSR (Exhibits C, D)
+  File 06      The Tech          change and innovation, managing diversity (Exhibits E, F)
+  File 07      The Recon Board   store snapshot
+  File 08      The Price         India vs Singapore assortment and pricing
+  File 09      The Network       formats and local adaptation
+  File 10      The Play          three recommendations, animated in the store
+  Debrief      x-ray model with key findings → title → sources
+
+TIPS
+  Each beat's camera move takes 3–7 s; wait for the text before advancing.
+  Pressing → during a move simply starts the next move from where the camera is.
+  If a laptop struggles, the page lowers its render resolution automatically.
+  The store is a CONCEPTUAL model, not an architectural plan (said on screen too).
