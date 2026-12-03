@@ -36,6 +36,7 @@
     <div id="src"></div>
   </div>
   <div class="hud-br" id="keys">→ / SPACE next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; F fullscreen &nbsp;·&nbsp; M sound &nbsp;·&nbsp; N notes &nbsp;·&nbsp; H hide HUD</div>
+  <div class="disclosure" style="position:absolute;right:28px;bottom:calc(var(--lb) + 66px);text-align:right;max-width:38vw;transition:bottom 1.6s cubic-bezier(.6,0,.2,1)">Photo-informed reconstruction · not an architectural plan or verified 1:1 replica</div>
   <div id="progress"></div>
 </div>
 
@@ -59,6 +60,10 @@
 </div>
 
 <script src="lib/three.min.js"></script>
+<script src="lib/BufferGeometryUtils.js"></script>
+<script src="lib/SkeletonUtils.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="js/people-data.js"></script>
 <script src="js/store.js"></script>
 <script src="js/story.js"></script>
 <script src="js/engine.js"></script>

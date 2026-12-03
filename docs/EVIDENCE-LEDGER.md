@@ -20,7 +20,10 @@ Compiled 3 Dec 2026. Categories: **VERIFIED** means a reliable measurement or a 
 | S11 | OpenStreetMap API data, bbox 72.8876–72.8902 E, 19.0855–19.0877 N | OpenStreetMap contributors | Downloaded 3 Dec 2026 | Building way 151889253 "Phoenix Market City Kurla" (retail, 6 levels); node 13711015714 "Greensole" shop=shoes level=0 | ODbL 1.0, attribution "© OpenStreetMap contributors" |
 | S12 | indiaretailing.com, UNIQLO opening at Phoenix Marketcity (5 Oct 2023) | India Retailing | 2023-10-05 | UNIQLO in the same mall spans ground and lower ground floors | Shows that two-level tenancies with a lower ground floor exist in this mall; not Zara-specific |
 
-Searched without usable result: the housing.com mall-map article (now HTTP 410), the mall site's "Mall Map" link (`href="#"`, no map shown), a Zara-specific floor area or press release, and public walkthrough videos. Public Google Maps or Instagram photos were not used: their dates and rights could not be confirmed.
+Searched without usable result (3 Dec 2026): the housing.com mall-map article (live page now HTTP 410; the Wayback Machine copy could not be reached with the tools available), the mall site's "Mall Map" link (`href="#"`, no map shown), a Zara-specific floor area or press release, and public walkthrough videos (web search found none).
+Not attempted: user-uploaded photos on Google Maps, Instagram or YouTube. Third parties hold the rights, and dates and branch identity would need checking one photo at a time. They are the best next source for the lower level and the entrance.
+
+Lift-sign reading (S1, enlarged): top to bottom it reads MAN (no number) · WOMAN 0 · WOMAN 1 with FITTING ROOMS, RETURNS, SELF CHECKOUT · KIDS (no number). The digit reads "1" and no minus sign is visible. If it were "−1", the sign would match the crew recollection exactly (men top, women ground, women + services + kids bottom). The model keeps the literal reading. The project owner left the choice open on 3 Dec 2026.
 
 ## 2. Feature ledger
 
