@@ -286,3 +286,7 @@ table.dt{width:100%;border-collapse:collapse}
   .box .tx,.box .it .t{font-size:15px;line-height:1.38}
   .box .it{margin-bottom:8px}
 }
+
+/* presentation surface: never show scrollbars anywhere */
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
