@@ -346,7 +346,7 @@
     let w = b.querySelector(':scope > .fit');
     if (!w) { w = document.createElement('div'); w.className = 'fit'; while (b.firstChild) w.appendChild(b.firstChild); b.appendChild(w); }
     let z = 1; w.style.zoom = 1;
-    while (z > 0.62 && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1)) { z -= 0.04; w.style.zoom = z; }
+    while (z > 0.2 && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1)) { z -= 0.04; w.style.zoom = z; }
   }
   function revealPanel(el) {
     el.classList.add('in');
