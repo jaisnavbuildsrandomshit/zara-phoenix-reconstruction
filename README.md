@@ -1,5 +1,7 @@
 # Zara Phoenix Marketcity: photo-informed reconstruction
 
+**Live:** https://jaisnavbuildsrandomshit.github.io/zara-phoenix-reconstruction/ (press → to begin, F for fullscreen)
+
 An offline 3D briefing about the Zara store at Phoenix Marketcity, Kurla, Mumbai. It is built with HTML, CSS and Three.js. The entry point is `index.html`.
 
 The store model is a photo-informed reconstruction. It is not an architectural plan, and it is not a verified 1:1 replica. No measured dimensions exist yet. Sizes come from an inferred scale. The presentation says this on screen.
