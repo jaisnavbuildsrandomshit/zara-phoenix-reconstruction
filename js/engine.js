@@ -395,7 +395,53 @@
       el.style.transform = `translate(${((pv.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-pv.y * 0.5 + 0.5) * H).toFixed(1)}px)`;
     };
     pins.forEach((p) => place(p.el, pinWorld(p.def, tmpA)));
-    labels.forEach((l) => place(l.el, tmpB.copy(l.p).applyMatrix4(S.WF0.matrixWorld)));
+    layoutLabels(W, H);
+  }
+  /* labels: anchor right of the point (flip left near the edge), clamp to viewport, then push clear of
+     panel / pins / other labels. Offsets are lerped so nothing jitters. */
+  function layoutLabels(W, H) {
+    const M = 12, hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const obs = [];
+    const add = (el) => { const r = el.getBoundingClientRect(); if (r.width) obs.push({ x: r.left, y: r.top, w: r.width, h: r.height, panel: false }); };
+    const box = stage.querySelector('.panel.in .box');
+    if (box) { const r = box.getBoundingClientRect(); obs.push({ x: r.left, y: r.top, w: r.width, h: r.height, panel: true }); }
+    pinsEl.querySelectorAll('.pin.on .dot, .pin.on .pl').forEach(add);
+    const L = [];
+    labels.forEach((l) => {
+      pv.copy(tmpB.copy(l.p).applyMatrix4(S.WF0.matrixWorld)).project(camera);
+      if (pv.z > 1 || pv.z < -1 || Math.abs(pv.x) > 1.3 || Math.abs(pv.y) > 1.3) { l.el.style.visibility = 'hidden'; return; }
+      const w = l.el.offsetWidth, h = l.el.offsetHeight, sx = (pv.x * 0.5 + 0.5) * W, sy = (-pv.y * 0.5 + 0.5) * H;
+      let x = sx + 8; if (x + w > W - M) x = sx - 8 - w;
+      x = Math.max(M, Math.min(W - M - w, x));
+      L.push({ l, w, h, x, y: Math.max(M, Math.min(H - M - h, sy - h / 2)) });
+    });
+    L.sort((a, b) => a.y - b.y);
+    const placed = [];
+    L.forEach((o) => {
+      const r = { x: o.x, y: o.y, w: o.w, h: o.h };           // resolve from the base position each frame (stable target)
+      let ok = false;
+      for (let it = 0; it < 12 && !ok; it++) {
+        const c = obs.concat(placed).find((b) => hit(r, b));
+        if (!c) { ok = true; break; }
+        if (c.panel) {                                          // smallest move out of the panel that stays on screen
+          const cand = [[c.x - M / 2 - r.w, r.y], [c.x + c.w + M / 2, r.y], [r.x, c.y - M / 2 - r.h], [r.x, c.y + c.h + M / 2]]
+            .filter(([x, y]) => x >= M && y >= M && x + r.w <= W - M && y + r.h <= H - M)
+            .sort((a, b) => Math.abs(a[0] - r.x) + Math.abs(a[1] - r.y) - Math.abs(b[0] - r.x) - Math.abs(b[1] - r.y));
+          if (!cand.length) break;
+          r.x = cand[0][0]; r.y = cand[0][1];
+        } else {
+          const down = c.y + c.h - r.y + 6, up = r.y + r.h - c.y + 6;   // overlap + 6px
+          r.y += (r.y + r.h + down <= H - M) ? down : -up;
+          if (r.y < M || r.y + r.h > H - M) break;
+        }
+      }
+      if (!ok) { o.l.el.style.visibility = 'hidden'; return; }
+      placed.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+      const tx = r.x - o.x, ty = r.y - o.y, l = o.l;
+      if (l.ox === undefined) { l.ox = tx; l.oy = ty; } else { l.ox += (tx - l.ox) * 0.2; l.oy += (ty - l.oy) * 0.2; }
+      l.el.style.visibility = 'visible';
+      l.el.style.transform = `translate(${(o.x + l.ox).toFixed(1)}px,${(o.y + l.oy).toFixed(1)}px)`;
+    });
   }
 
   /* ---------- go to cue ---------- */
