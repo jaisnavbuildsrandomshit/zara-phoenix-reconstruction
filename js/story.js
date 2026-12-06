@@ -70,7 +70,7 @@
       panel: { pos: 'p-top-l', delay: 3400, html: box(`${kick('Schematic 02 · Three levels')}${hl('Levels −1, 0 and 1, one system')}
         <div class="tx r">Our visit recorded <b>two floors</b> linked by a <b>lift</b>; the lift sign shows levels 0 and 1 ${TAG.verified} A crew recollection adds a <b>lower level</b> ${TAG.inferred} A <b>ramp</b>, <b>self-checkout</b>, <b>staffed counters</b> and a <b>returns</b> section were also seen.</div>
         <div class="tx r" style="margin-top:8px">Level 1 departments: the lift sign says Woman, fitting rooms, returns, self-checkout; the crew recalls Man ${TAG.conflict} Both are kept; the conflict is not resolved.</div>`) },
-      labels: [{ p: [-18.4, -2.7, 3], t: 'LEVEL −1 · WOMAN · KIDS · inferred' }, { p: [-18.4, 2.3, 3], t: 'LEVEL 0 · WOMAN' }, { p: [-18.4, 7.3, 3], t: 'LEVEL 1 · departments in conflict' }],
+      labels: [{ p: [-18.4, -2.7, 3], t: 'LEVEL −1 · WOMAN · KIDS (INFERRED)' }, { p: [-18.4, 2.3, 3], t: 'LEVEL 0 · WOMAN' }, { p: [-18.4, 7.3, 3], t: 'LEVEL 1 · CONFLICT' }],
       src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
       notes: '<p>Three levels, drawn as wireframe so all can be seen. Level 0 and 1 come from the lift sign and the posted plan; level −1 comes only from a crew recollection and is inferred. Level 1 departments conflict between the sign and the recollection — say so rather than pick one.</p>',
     },
@@ -120,9 +120,9 @@
           ${it('', 'The mall exterior is not modelled — probably outside the radius', TAG.unknown)}
         </div>`) },
       labels: [
-        { p: [0, 2.6, 0], t: 'PROVISIONAL REFERENCE POINT · not a verified entrance' },
+        { p: [0, 2.6, 0], t: 'PROVISIONAL REF POINT · UNVERIFIED' },
         { p: [-8.5, 4.7, -18.8], t: 'MALL STAIRCASE BLOCK · inferred' },
-        { p: [-24.5, 4.7, -8], t: 'NEIGHBOURING UNIT · tenant unverified' }, { p: [24.4, 4.7, 14.8], t: 'NEIGHBOURING UNIT · tenant unverified' },
+        { p: [-24.5, 4.7, -8], t: 'NEIGHBOUR UNIT · TENANT UNVERIFIED' }, { p: [24.4, 4.7, 14.8], t: 'NEIGHBOUR UNIT · TENANT UNVERIFIED' },
         { p: [-9, -0.2, 5], t: 'MALL CORRIDOR · illustrative' }, { p: [35.4, 0.1, -35.4], t: 'RADIUS 50 m FROM THE PRP' },
       ],
       note: 'Radius origin: provisional store reference point (PRP) at the plan’s “YOU ARE HERE”, level-0 floor. The model is not geo-registered; its north is unknown.',
