@@ -1031,7 +1031,7 @@
       const m4 = new T.Matrix4(), blk = new T.Color(0x000000);
       dl.forEach((p, i) => { m4.makeTranslation(p[0], 4.565, p[1]); dlm.setMatrixAt(i, m4); dlm.setColorAt(i, new T.Color(0x222222)); m4.makeTranslation(p[0], 4.566, p[1]); trm.setMatrixAt(i, m4); m4.makeTranslation(p[0], 4.55, p[1]); hm.setMatrixAt(i, m4); hm.setColorAt(i, blk); });
       G.add(dlm, hm, trm);
-      return { mesh: dlm, halo: hm, trim: trm, n: dl.length, pts: dl, th: dl.map((p) => dnC(p[0], p[1])) };      // switch on in a sweep from the corner
+      return { mesh: dlm, halo: hm, trim: trm, n: dl.length, pts: dl, th: dl.map(() => rnd() * 0.85), sw: dl.map((p) => dnC(p[0], p[1])) };      // th: dimmed-scene scatter (seeded draw kept), sw: build sweep from the corner
     }
     function liftUnit(parent) {         // position ILLUSTRATIVE: on the back wall of the left wing
       const z = -13.0, n0 = parent.children.length;
@@ -1266,7 +1266,7 @@
     const m4 = new T.Matrix4(), blk = new T.Color(0x000000);
     leds.forEach((p, i) => { m4.makeTranslation(p[0], 4.58, p[1]); ledm.setMatrixAt(i, m4); ledm.setColorAt(i, new T.Color(0x222222)); m4.makeTranslation(p[0], 4.56, p[1]); lhm.setMatrixAt(i, m4); lhm.setColorAt(i, blk); });
     ROOF.add(ledm, lhm);
-    S.leds = { lvl: 2, mesh: ledm, halo: lhm, n: leds.length, pts: leds, th: leds.map((p) => dnC(p[0], p[1])) };
+    S.leds = { lvl: 2, mesh: ledm, halo: lhm, n: leds.length, pts: leds, th: leds.map(() => 0.1 + rnd() * 0.85), sw: leds.map((p) => dnC(p[0], p[1])) };
     const roofTop = flat(footprint(false), M.mall, 5.92); roofTop.userData.st = { cat: 'ceil', piv: [0, 5.92, 0] }; ROOF.add(roofTop);
 
     liftUnit(F1);

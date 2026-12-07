@@ -154,10 +154,11 @@
     S.glow.forEach((g) => (g.m.opacity = g.k * L * LV[g.lvl] * P.solid));
     S.emis.forEach((e) => (e.m.emissiveIntensity = e.k * L * LV[e.lvl]));
     [S.downlightsB, S.downlights, S.leds].forEach((d, k) => {
-      const Ld = L * LV[k], Lq = Math.round(Ld * 200) / 200;
+      const Lv = LV[k], Lq = Math.round(L * 200) * 1000 + Math.round(Lv * 200);
       if (Lq === d.lastL) return;
       d.lastL = Lq;
-      for (let i = 0; i < d.n; i++) { const on = Ld > 0.999 || Ld > d.th[i] * 0.97; d.mesh.setColorAt(i, on ? cOn : cOff); d.halo.setColorAt(i, on ? cOn : cBlack); }   // th = distance from the corner: a sweep
+      // on: the master level scatters (th, e.g. the dimmed debrief) and the fit-out sweeps from the corner (sw)
+      for (let i = 0; i < d.n; i++) { const on = L > d.th[i] && (Lv >= 0.999 || Lv > d.sw[i] * 0.97); d.mesh.setColorAt(i, on ? cOn : cOff); d.halo.setColorAt(i, on ? cOn : cBlack); }
       d.mesh.instanceColor.needsUpdate = true; d.halo.instanceColor.needsUpdate = true;
     });
     // shadow window: only the level in view casts, so one level never throws shadows onto another
@@ -166,6 +167,7 @@
       lastShadow = shMode;
       const on = { B: shMode === 'B', 0: shMode !== 'B', 1: shMode === 'all' };
       for (const k in S.casters) S.casters[k].forEach((o) => (o.castShadow = on[k]));
+      [S.studs, ...S.columns].forEach((o) => (o.castShadow = shMode === 'all'));     // the frame spans all levels: no stripes on level -1 while it is in view
     }
     // counters
     const open = Math.round(P.open);
@@ -250,7 +252,10 @@
         loopPose(w, s, f); S.pose(f, s * 4.6, Math.min(1, 0.25 + w.speed), now);
         continue;
       }
-      if (k >= 1) { if (!c.fs) turn(f, c.ry, 0.15); continue; }       // arrived: idle / female staff positions come from apply()
+      if (k >= 1) {                                                  // arrived: standing people back on their spot; female staff are placed by apply()
+        if (!c.fs) { const e = c.path[c.path.length - 1]; f.position.x = e[0]; f.position.z = e[1]; turn(f, c.ry, 0.15); }
+        continue;
+      }
       if (w && w.t0 != null) { w.arc = ((now - w.t0) * w.speed) % w.L; w.t0 = null; }
       const d = k * (tail + (w ? w.arc || 0 : 0));
       if (d <= tail) pathPose(c, d, f); else loopPose(w, w.off + d - tail, f);
