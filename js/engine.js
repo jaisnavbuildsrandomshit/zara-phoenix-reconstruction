@@ -90,8 +90,8 @@
   const fitOf = (li) => U[li ? CH.fit : CH.fitB];
   const lvWin = (li, a, b) => { const w = lvW(li, a, b); return win(fitOf(li), w[0], w[1]); };
   // backdrop arc: blueprint deep blue-black -> neutral studio -> the deck's store black
-  const BG = [new T.Color(0x07111c), new T.Color(0x16181b), new T.Color(0x060606)], bgC = new T.Color();
-  const hemiCool = new T.Color(0xdde6f2), hemiWarm = S.lights.hemi.color.clone();
+  const BG = [new T.Color(0x060606), new T.Color(0x171717), new T.Color(0x060606)], bgC = new T.Color();
+  const hemiCool = new T.Color(0xe6e6e6), hemiWarm = S.lights.hemi.color.clone();
   let insK = 0;
   const OPEN_ORDER = [3, 4, 2, 5, 1, 6, 0, 7];
   const cOn = new T.Color(0xffffff), cBlack = new T.Color(0x000000), cOff = new T.Color(0x1d1d1d), cDim = new T.Color(0x9a9a9a);

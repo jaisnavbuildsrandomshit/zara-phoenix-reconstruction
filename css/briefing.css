@@ -1,6 +1,6 @@
 :root{
   --ink:#080808; --char:#141414; --paper:#f1eee8; --muted:rgba(241,238,232,.66); --faint:rgba(241,238,232,.38);
-  --steel:#aab3ba; --warm:#c9ab80; --warm-dim:rgba(201,171,128,.55); --line:rgba(241,238,232,.16);
+  --steel:#b4b4b4; --warm:#c9ab80; --warm-dim:rgba(201,171,128,.55); --line:rgba(241,238,232,.16);
   --serif:"Bodoni Moda","Didot","Bodoni 72","Bodoni MT",Georgia,serif;
   --sans:"Inter","Helvetica Neue",Arial,sans-serif;
   --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
@@ -13,7 +13,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#050505;color:var(--
 
 /* ---------- film treatment ---------- */
 #fx-vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 52%,rgba(0,0,0,.38) 80%,rgba(0,0,0,.78) 100%);z-index:2}
-#fx-grain{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;opacity:.013;z-index:3}
+#fx-grain{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;opacity:.024;z-index:3}
 .lb{position:fixed;left:0;right:0;height:var(--lb);background:#000;z-index:20;transition:height 1.6s cubic-bezier(.6,0,.2,1);pointer-events:none}
 #lb-top{top:0}#lb-bot{bottom:0}
 #black{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;z-index:40;transition:opacity 1.4s ease}
@@ -159,11 +159,11 @@ table.dt{width:100%;border-collapse:collapse}
 .pin .pl .k{font-family:var(--mono);font-size:clamp(8.5px,.62vw,10.5px);letter-spacing:.22em;color:var(--warm);text-transform:uppercase;margin-bottom:4px}
 .pin .pl .v{font-size:clamp(12.5px,.92vw,16px);line-height:1.35;color:var(--paper);font-weight:300}
 .pin.warm .dot{border-color:var(--warm)}
-.blabel{position:absolute;left:0;top:0;font-family:var(--mono);font-size:clamp(9px,.7vw,12px);letter-spacing:.14em;text-transform:uppercase;color:#cfd8de;white-space:nowrap;background:rgba(8,8,8,.78);border:1px solid var(--line);padding:3px 8px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .8s;will-change:transform}
+.blabel{position:absolute;left:0;top:0;font-family:var(--mono);font-size:clamp(9px,.7vw,12px);letter-spacing:.14em;text-transform:uppercase;color:#d6d6d6;white-space:nowrap;background:rgba(8,8,8,.78);border:1px solid var(--line);padding:3px 8px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .8s;will-change:transform}
 .blabel.on{opacity:.92}
 .blabel::before{content:"+ ";color:var(--warm)}
 /* blueprint dimension strings (inferred scale), centred on their dimension line */
-.blabel.dim{color:var(--steel);background:rgba(7,17,28,.72);border-color:rgba(170,179,186,.28);letter-spacing:.1em;text-transform:none}
+.blabel.dim{color:var(--steel);background:rgba(8,8,8,.72);border-color:rgba(180,180,180,.28);letter-spacing:.1em;text-transform:none}
 .blabel.dim::before{content:none}
 
 /* title screens */
