@@ -1047,7 +1047,7 @@
     /* ---------- surroundings (OUT): per level ---------- */
     const unitLabelMat = bas({ map: labelTex('NEIGHBOURING UNIT · tenant unverified'), transparent: true });
     const blockLabelMat = bas({ map: labelTex('STAIRCASE BLOCK', 1024, 128, '500 56px "JetBrains Mono", monospace', '#c4ced5'), transparent: true });
-    const ringMat = new T.LineBasicMaterial({ color: 0xc4ced5, transparent: true, opacity: 0, depthWrite: false });
+    const ringMat = new T.LineBasicMaterial({ color: 0xc8c8c8, transparent: true, opacity: 0, depthWrite: false });
     S.ringMat = ringMat;
     function surroundings(G, lvl) {
       const cy = PLAN.corridorY[lvl], w = PLAN.corridorW[lvl];
@@ -1526,7 +1526,7 @@
     { const moving = new Set([...S.walkers.map((w) => w.f), ...S.femaleStaff.map((s) => s.f)]); S.idlePeople = S.people.filter((f) => !moving.has(f)); }
     const eB = edges(FB).concat(edges(OB)), e0f = edges(F0), e0o = edges(O0), e1 = edges(F1).concat(edges(O1));
     const e0 = e0f.concat(e0o);
-    const lineMat = new T.LineBasicMaterial({ color: 0xc4ced5, transparent: true, opacity: 0, depthWrite: false });
+    const lineMat = new T.LineBasicMaterial({ color: 0xc8c8c8, transparent: true, opacity: 0, depthWrite: false });
     const mk = (arr, mat) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); const l = new T.LineSegments(g, mat); l.frustumCulled = false; return l; };
     const WIRE = new T.Group(), WFB = new T.Group(), WF0 = new T.Group(), WF1 = new T.Group();
     WFB.add(mk(eB, lineMat)); WF0.add(mk(e0, lineMat)); WF1.add(mk(e1, lineMat)); WIRE.add(WFB, WF0, WF1); scene.add(WIRE);
@@ -1596,7 +1596,7 @@
     {
       const w = Math.min(0.08, 60 / psegs.length);
       psegs.forEach((s, i) => s.push((i / psegs.length) * (1 - w)));
-      S.PLAN = ribbon(psegs, GY + 0.02, ribbonMat(0xe8eef2, w));
+      S.PLAN = ribbon(psegs, GY + 0.02, ribbonMat(0xeeeeee, w));
     }
     // setting-out (ILLUSTRATIVE): dashed outline from the corner, then the dashed 50 m ring; stakes at outline corners + the PRP
     {
@@ -1611,14 +1611,14 @@
       }
       const R = PLAN.ringR;
       for (let k = 0; k < 160; k++) { const t0 = k / 160 * Math.PI * 2, t1 = (k + 0.55) / 160 * Math.PI * 2; segs.push([R * Math.cos(t0), R * Math.sin(t0), R * Math.cos(t1), R * Math.sin(t1), 1.8, 0.85, 0.42 + 0.5 * k / 160]); }
-      S.setout = ribbon(segs, GY + 0.03, ribbonMat(0xc9ab80, 0.06));
+      S.setout = ribbon(segs, GY + 0.03, ribbonMat(0xbdbdbd, 0.06));
       // survey stakes: instanced, grown by the setting-out channel as the dashes reach each corner
       const sg = new T.BoxGeometry(0.16, 1, 0.16); sg.translate(0, 0.5, 0);
       const pts = stakes.concat([[0, 0, -1]]), im = new T.InstancedMesh(sg, new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }), pts.length);
       const aB = new Float32Array(pts.length * 4), aP = new Float32Array(pts.length * 3), mm = new T.Matrix4(), c = new T.Color();
       pts.forEach(([x, z, f], i) => {
         const prp = f < 0;
-        mm.makeScale(1, prp ? 1.7 : 0.85, 1).setPosition(x, GY, z); im.setMatrixAt(i, mm); im.setColorAt(i, c.setHex(prp ? 0xc9ab80 : 0xd8dde2));
+        mm.makeScale(1, prp ? 1.7 : 0.85, 1).setPosition(x, GY, z); im.setMatrixAt(i, mm); im.setColorAt(i, c.setHex(prp ? 0xc9ab80 : 0xdddddd));
         aB.set([1, prp ? 0.9 : f * 0.5 + 0.02, 0.08, 1], i * 4); aP.set([x, GY, z], i * 3);
       });
       sg.setAttribute('aB', new T.InstancedBufferAttribute(aB, 4)); sg.setAttribute('aP', new T.InstancedBufferAttribute(aP, 3));
@@ -1639,8 +1639,8 @@
         im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.visible = false; scene.add(im);
         return im;
       };
-      S.columns = [0, 1, 2].map((li) => mk_(0.42, cols, [li], new T.MeshStandardMaterial({ color: 0xaeb4ba, roughness: 0.5, metalness: 0.3, transparent: true })));
-      S.studs = mk_(0.1, studs, [0, 1, 2], new T.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.6, metalness: 0.4 }));
+      S.columns = [0, 1, 2].map((li) => mk_(0.42, cols, [li], new T.MeshStandardMaterial({ color: 0xb4b4b4, roughness: 0.5, metalness: 0.3, transparent: true })));
+      S.studs = mk_(0.1, studs, [0, 1, 2], new T.MeshStandardMaterial({ color: 0xa0a0a0, roughness: 0.6, metalness: 0.4 }));
     }
     // soft contact shadow on the ground under the building (fades in with the level -1 slab)
     {
@@ -1650,7 +1650,7 @@
     // blueprint grid
     const gl = [];
     for (let i = -60; i <= 60; i += 2) { gl.push(i, GY - 0.03, -60, i, GY - 0.03, 60, -60, GY - 0.03, i, 60, GY - 0.03, i); }
-    const gridMat = new T.LineBasicMaterial({ color: 0x5d6b75, transparent: true, opacity: 0, depthWrite: false });
+    const gridMat = new T.LineBasicMaterial({ color: 0x626262, transparent: true, opacity: 0, depthWrite: false });
     const GRID = mk(gl, gridMat); scene.add(GRID); S.gridMat = gridMat;
 
     /* ---------- construction sequence: stage tags ----------

@@ -37,8 +37,8 @@
 
   const cues = [
     /* ============================== PROLOGUE ==============================
-       A staged construction sequence driven by one scalar, st.build (0..8): blueprint, setting-out, slabs (after a
-       plan-to-isometric dolly-zoom), frame, level -1 complete, envelope + fit-out of levels 0 and 1, surroundings. */
+       A staged construction sequence driven by one scalar, st.build (0..8): blueprint + setting-out (0-2), slabs and frame
+       after a plan-to-isometric dolly-zoom (2-4), level -1 (4-5), levels 0 and 1 (5-7), surroundings (7-8). */
     {
       ch: 0, cam: { rig: { l: [0, GY, -7.5], fov: 8, tilt: 89.4, az: 0, r: 31 }, d: 0.1 },
       st: { build: 0, grid: 0, wire: 0, solid: 0, lights: 0, roof: 0, open: 3, queue: 12, spread: 0, tidy: 0, focusOn: 0, lb: 1, kn: 5 },
@@ -56,64 +56,38 @@
     },
     /* ---- stage 1: blueprint (long-lens plan view, weighted strokes, corner-out) ---- */
     {
-      ch: 0, cam: { rig: { l: [0, GY, -7.5], fov: 8, tilt: 89.4, az: 0, r: 29 }, d: 3.2 },
-      st: { grid: 1, build: 1, lb: 1 }, tw: { build: [8, 0.6], grid: [2.5, 0] },
-      panel: { pos: 'p-top-l', delay: 1200, html: box(`${kick('Schematic 01 · Photo-informed reconstruction')}${hl('Reconstructing the target')}<div class="tx r">The outline is traced from the posted evacuation plan (Exhibit C), which has no scale ${TAG.inferred} Dimensions use that inferred scale; none is measured. Materials follow our photographs. <b>Not an architectural plan or a verified 1:1 replica</b> — zone, lift and entrance positions are illustrative.</div>`) },
+      ch: 0, cam: { rig: { l: [0, GY, -1], fov: 8, tilt: 89.4, az: 0, r: 57 }, d: 1.9 },
+      st: { grid: 0.7, build: 2, lb: 1 }, tw: { build: [4.2, 0.3], grid: [1.5, 0] },
+      panel: { pos: 'p-top-l', delay: 800, html: box(`${kick('Schematic 01 · Photo-informed reconstruction')}${hl('Reconstructing the target')}<div class="tx r">The outline is traced from the posted evacuation plan (Exhibit C), which has no scale ${TAG.inferred} Dimensions use that inferred scale; none is measured. Materials follow our photographs. <b>Not an architectural plan or a verified 1:1 replica</b> — zone, lift and entrance positions are illustrative.</div>`) },
       labels: [
         { p: [1, 0, 3.4], t: 'ENTRANCE · position inferred' }, { p: [CXC, 0, -23.2], t: 'STAFFED COUNTERS' }, { p: [CXC, 0, -17.6], t: 'QUEUE LANES' },
         { p: [-15, 0, -11.4], t: 'LIFT · position illustrative' }, { p: [14.4, 0, 6.2], t: 'CIRCULAR STAIR · inferred' }, { p: [-11.5, 0, -4.2], t: 'WOMAN' },
         { p: [14, 0, -7.5], t: 'MAN' }, { p: [14.2, 0, -21.4], t: 'SALE RACKS' }, { p: [-6, 0, 5.4], t: 'MALL CORRIDOR' },
+        { p: [0, GY, 0], t: 'PROVISIONAL REF POINT · UNVERIFIED' }, { p: [35.4, GY, -35.4], t: 'RING 50 m FROM THE PRP · illustrative' },
         { p: [(DIM.minX + DIM.maxX) / 2, GY, DIM.minZ - 2.6], t: `≈${Math.round(DIM.w)} m · inferred scale`, dim: true },
         { p: [DIM.minX - 2.6, GY, (DIM.minZ + DIM.maxZ) / 2], t: `≈${Math.round(DIM.d)} m · inferred scale`, dim: true },
       ],
       src: 'Outline: traced from Exhibit C (no scale) · ' + DISC,
-      notes: '<p>Be explicit: this is a <b>photo-informed reconstruction</b>. The outline is traced from the photographed evacuation plan, which has no scale; nothing is measured, and the two dimension strings are read at that inferred scale. Zone, lift and entrance positions are illustrative. Heavier lines are walls, lighter ones fixtures, the faintest the mall around the store.</p>',
-    },
-    /* ---- stage 2 (new beat): setting-out ---- */
-    {
-      ch: 0, cam: { rig: { l: [0, GY, -1], fov: 8, tilt: 89.4, az: 0, r: 57 }, d: 3.6 },
-      st: { build: 2, grid: 0.7 }, tw: { build: [6, 0.6], grid: [2, 0] },
-      panel: { pos: 'p-top-l', delay: 1400, html: box(`${kick('Setting-out · illustrative')}${hl('Pegging out the plot')}
-        <div class="tx r">Dashed lines peg out the traced outline, then a 50 m ring around the provisional reference point (PRP). Survey stakes mark the outline corners and the PRP.</div>
-        <div class="items" style="margin-top:8px">
-          ${it('', 'The PRP is the plan’s “YOU ARE HERE”, not a verified entrance', TAG.inferred)}
-          ${it('', 'The outline comes from Exhibit C, which has no scale', TAG.inferred)}
-          ${it('', 'The model is not geo-registered; its north is not known', TAG.unknown)}
-        </div>`) },
-      labels: [{ p: [0, GY, 0], t: 'PROVISIONAL REF POINT · UNVERIFIED' }, { p: [35.4, GY, -35.4], t: 'RING 50 m FROM THE PRP · illustrative' }],
-      src: 'Outline: traced from Exhibit C (no scale) · ' + DISC,
-      notes: '<p>Setting-out, as on a site: the outline and the 50 m study radius are pegged out before anything is built. Both are illustrative. The radius starts from a provisional reference point, because the real entrance position is not verified.</p>',
+      notes: '<p>Be explicit: this is a <b>photo-informed reconstruction</b>. The outline is traced from the photographed evacuation plan, which has no scale; nothing is measured, and the two dimension strings are read at that inferred scale. Zone, lift and entrance positions are illustrative. Heavier lines are walls, lighter ones fixtures, the faintest the mall around the store. The dashed 50 m ring is drawn from a provisional reference point (the plan’s “YOU ARE HERE”), not a verified entrance; the model is not geo-registered.</p>',
     },
     /* ---- stages 3 + 4: dolly-zoom from plan to isometric, then the slabs rise: -1, 0, 1 ---- */
     {
-      ch: 0, cam: { rig: { l: [0, -1.5, -6.5], fov: 22, tilt: 35.264, az: 38, r: 27 }, d: 5, orbit: 0.01 },
-      st: { build: 3, solid: 1, grid: 0.35 }, tw: { build: [5, 4.2], solid: [0.3, 0], grid: [3, 1] },
-      panel: { pos: 'p-top-l', delay: 4600, html: box(`${kick('Schematic 02 · Three levels')}${hl('Levels −1, 0 and 1, one system')}
+      ch: 0, cam: { rig: { l: [0, -1.5, -6.5], fov: 22, tilt: 35.264, az: 38, r: 27 }, d: 3.4, orbit: 0.01 },
+      st: { build: 4, solid: 1, grid: 0.35 }, tw: { build: [2.8, 1.4], solid: [0.3, 0], grid: [1.8, 0.6] },
+      panel: { pos: 'p-top-l', delay: 2600, html: box(`${kick('Schematic 02 · Three levels')}${hl('Levels −1, 0 and 1, one system')}
         <div class="tx r">Our visit recorded <b>two floors</b> linked by a <b>lift</b>; the lift sign shows levels 0 and 1 ${TAG.verified} A crew recollection adds a <b>lower level</b> ${TAG.inferred} A <b>ramp</b>, <b>self-checkout</b>, <b>staffed counters</b> and a <b>returns</b> section were also seen.</div>
-        <div class="tx r" style="margin-top:8px">Level 1 departments: the lift sign says Woman, fitting rooms, returns, self-checkout; the crew recalls Man ${TAG.conflict} Both are kept; the conflict is not resolved.</div>`) },
+        <div class="tx r" style="margin-top:8px">Level 1 departments: the lift sign says Woman, fitting rooms, returns, self-checkout; the crew recalls Man ${TAG.conflict} Both are kept; the conflict is not resolved.</div>
+        <div class="tx r" style="margin-top:8px">Columns follow bay lines read from Exhibit C ${TAG.inferred} Real structure ${TAG.unknown}</div>`) },
       labels: [{ p: [-18.4, -5, 3], t: 'LEVEL −1 · WOMAN · KIDS (INFERRED)' }, { p: [-18.4, 0, 3], t: 'LEVEL 0 · WOMAN' }, { p: [-18.4, 5, 3], t: 'LEVEL 1 · CONFLICT' }],
-      src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
-      notes: '<p>The camera tilts from the flat plan into an isometric view, and the three floor slabs rise one after another. Level 0 and 1 come from the lift sign and the posted plan; level −1 comes only from a crew recollection and is inferred. Level 1 departments conflict between the sign and the recollection — say so rather than pick one.</p>',
-    },
-    /* ---- stage 5 (new beat): frame ---- */
-    {
-      ch: 0, cam: { rig: { l: [0, 0, -7], fov: 26, tilt: 28, az: 22, r: 24 }, d: 4, orbit: 0.012 },
-      st: { build: 4, grid: 0.2 }, tw: { build: [6.5, 0.5] },
-      panel: { pos: 'p-top-l', delay: 2600, html: box(`${kick('Schematic 03 · Frame · illustrative')}${hl('A column grid on the plan’s bay lines')}
-        <div class="tx r">Columns stand on the bay lines that cross the posted evacuation plan; studs follow the walls, level by level. No structural survey exists, so the grid is a construction diagram: it clears once the fit-out starts.</div>
-        <div class="items" style="margin-top:8px">
-          ${it('', 'Bay lines read from Exhibit C', TAG.inferred)}
-          ${it('', 'Real columns, sizes and spacing', TAG.unknown)}
-        </div>`) },
-      src: 'Bay lines: Exhibit C (no scale) · ' + DISC,
-      notes: '<p>The frame rises from the rear-left corner, one level after another. It is illustrative: the plan shows bay lines, but no structure is surveyed, so the columns are removed again before the fit-out.</p>',
+      src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · bay lines: Exhibit C (no scale) · ' + DISC,
+      notes: '<p>The camera tilts from the flat plan into an isometric view; the three floor slabs rise, then a column grid (illustrative, no structural survey). Level 0 and 1 come from the lift sign and the posted plan; level −1 comes only from a crew recollection and is inferred. Level 1 departments conflict between the sign and the recollection — say so rather than pick one.</p>',
     },
     /* ---- level -1 completes first (envelope + fit-out); the camera pauses on it from the lower corridor ---- */
     {
-      ch: 0, cam: { p: [9, -2.3, 33], l: [0, -3.3, -10], fov: 34, d: 5 },
-      st: { build: 5, lights: 1, kn: 60, grid: 0 }, tw: { build: [14, 2.2], lights: [0.3, 0], grid: [2, 0] },
-      panel: { pos: 'p-top-l', delay: 4000, html: box(`${kick('Level −1 · lit and solid · inferred')}${hl('The lower level, built first')}
-        <div class="tx r">Level −1 is clad and fitted out first; levels 0 and 1 wait above it as bare slabs and frame. It is drawn only from a crew recollection: “the bottom is women and kids” ${TAG.inferred}</div>
+      ch: 0, cam: { p: [9, -2.3, 33], l: [0, -3.3, -10], fov: 34, d: 3 },
+      st: { build: 5, lights: 1, kn: 60, grid: 0 }, tw: { build: [3.8, 0.3], lights: [0.2, 0], grid: [1.2, 0] },
+      panel: { pos: 'p-top-l', delay: 2300, html: box(`${kick('Level −1 · lit and solid · inferred')}${hl('The lower level, built first')}
+        <div class="tx r">It is drawn only from a crew recollection: “the bottom is women and kids” ${TAG.inferred}</div>
         <div class="items" style="margin-top:8px">
           ${it('', 'The lift sign lists <b>Kids</b> with no floor number, so the model puts Woman and Kids on this level', TAG.photo + TAG.inferred)}
           ${it('', 'The sign’s second Woman digit reads “1”; a “−1” would match the recollection exactly', TAG.conflict)}
@@ -121,14 +95,14 @@
         </div>`) },
       labels: [{ p: [-9, -2.6, -8], t: 'WOMAN RACKS · illustrative' }, { p: [8, -2.6, -16], t: 'KIDS RACKS · illustrative' }, { p: [15.5, -1.2, 1.5], t: 'LEVEL −1 · inferred' }],
       src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
-      notes: '<p>The build pauses at the lowest level: walls, glazing, ceiling, lights, fixtures, then people. Say what the evidence is: the lift sign lists Kids without a floor number, and the crew recalls the bottom floor as women and kids. The digit on the sign reads “1”, not “−1” — that is a conflict we keep, not resolve. Finish and heights are unknown.</p>',
+      notes: '<p>The build pauses at the lowest level. Say what the evidence is: the lift sign lists Kids without a floor number, and the crew recalls the bottom floor as women and kids. The digit on the sign reads “1”, not “−1” — that is a conflict we keep, not resolve. Finish and heights are unknown.</p>',
     },
     /* ---- stages 6 + 7 for levels 0 and 1: envelope (panels, panes, fascia, ZARA), then fit-out and people ---- */
     {
-      ch: 0, cam: { rig: { l: [0, 2.5, -7], fov: 30, tilt: 24, az: -34, r: 24 }, d: 5, orbit: -0.012 },
-      st: { build: 7, lights: 1, grid: 0, lb: 0, kn: 5 }, tw: { build: [16, 1], lights: [0.5, 0], grid: [2, 0] },
+      ch: 0, cam: { rig: { l: [0, 2.5, -7], fov: 30, tilt: 24, az: -34, r: 24 }, d: 3, orbit: -0.012 },
+      st: { build: 7, lights: 1, grid: 0, lb: 0, kn: 5 }, tw: { build: [3.8, 0.4], lights: [0.3, 0], grid: [1.2, 0] },
       panel: {
-        pos: 'p-top-l', delay: 2600, html: box(`${kick('Evidence protocol')}${hl('Every claim carries its source')}
+        pos: 'p-top-l', delay: 1500, html: box(`${kick('Evidence protocol')}${hl('Every claim carries its source')}
         <div class="items">
           ${it('', 'Visible in our photographs', TAG.photo)}
           ${it('', 'Our own account of the visit', TAG.visit)}
@@ -139,13 +113,13 @@
         </div>`),
       },
       src: 'Field visit: Zara, Phoenix Marketcity, Kurla · 1 Nov 2026, 4:50–5:30 pm',
-      notes: '<p>Explain the evidence tags once here — they appear on every finding through the rest of the briefing. The model status tags (verified, inferred, unknown, conflict) follow the evidence ledger. Behind the panel, levels 0 and 1 are clad (grey panels, oak, the curved glazing, then the fascia and ZARA letters) and fitted out; the lights warm up as they switch on, and people walk in.</p>',
+      notes: '<p>Explain the evidence tags once here — they appear on every finding through the rest of the briefing. The model status tags (verified, inferred, unknown, conflict) follow the evidence ledger.</p>',
     },
     /* ---- stage 8: surroundings, last ---- */
     {
-      ch: 0, cam: { p: [0, 122, 44], l: [0, 0, 6], fov: 40, d: 4.5 },
-      st: { build: 8, wire: 0.35, grid: 0.4, lights: 1 }, tw: { build: [6, 1], wire: [3, 6], grid: [3, 1] },
-      panel: { pos: 'p-left', delay: 2800, html: box(`${kick('Within 50 metres')}${hl('The store and what surrounds it')}
+      ch: 0, cam: { p: [0, 122, 44], l: [0, 0, 6], fov: 40, d: 2.6 },
+      st: { build: 8, wire: 0.35, grid: 0.4, lights: 1 }, tw: { build: [3.4, 0.5], wire: [1.7, 2.3], grid: [1.7, 0.6] },
+      panel: { pos: 'p-left', delay: 1600, html: box(`${kick('Within 50 metres')}${hl('The store and what surrounds it')}
         <div class="items">
           ${it('', 'Radius measured from a <b>provisional reference point</b>, not a verified entrance', TAG.inferred)}
           ${it('', 'Mall corridor and the edge of the void, from the dashed arc on the plan', TAG.inferred)}
