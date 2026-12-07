@@ -84,7 +84,7 @@
     },
     /* ---- level -1 completes first (envelope + fit-out); the camera pauses on it from the lower corridor ---- */
     {
-      ch: 0, cam: { p: [9, -2.3, 33], l: [0, -3.3, -10], fov: 34, d: 3 },
+      ch: 0, cam: { p: [16, -1.9, 32], l: [0, -3.1, -10], fov: 39, d: 3.8, push: 0.7 },
       st: { build: 5, lights: 1, kn: 60, grid: 0 }, tw: { build: [3.8, 0.3], lights: [0.2, 0], grid: [1.2, 0] },
       panel: { pos: 'p-top-l', delay: 2300, html: box(`${kick('Level −1 · lit and solid · inferred')}${hl('The lower level, built first')}
         <div class="tx r">It is drawn only from a crew recollection: “the bottom is women and kids” ${TAG.inferred}</div>
@@ -117,7 +117,7 @@
     },
     /* ---- stage 8: surroundings, last ---- */
     {
-      ch: 0, cam: { p: [0, 122, 44], l: [0, 0, 6], fov: 40, d: 2.6 },
+      ch: 0, cam: { p: [22, 115, 62], l: [0, 0, 4], fov: 47, d: 4.4, orbit: 0.006 },
       st: { build: 8, wire: 0.35, grid: 0.4, lights: 1 }, tw: { build: [3.4, 0.5], wire: [1.7, 2.3], grid: [1.7, 0.6] },
       panel: { pos: 'p-left', delay: 1600, html: box(`${kick('Within 50 metres')}${hl('The store and what surrounds it')}
         <div class="items">
@@ -134,14 +134,14 @@
         { p: [-9, -0.2, 5], t: 'MALL CORRIDOR · illustrative' }, { p: [35.4, 0.1, -35.4], t: 'RADIUS 50 m FROM THE PRP' },
       ],
       note: 'Radius origin: provisional store reference point (PRP) at the plan’s “YOU ARE HERE”, level-0 floor. The model is not geo-registered; its north is unknown.',
-      src: 'Source: Exhibit C (plan trace, no scale) · © OpenStreetMap contributors · ' + DISC,
-      notes: '<p>Top-down view of the 50 m ring on each level; the surroundings rise last, outward from the reference point. Everything outside the store is placeholder context: the corridor follows the plan’s curved frontage, the staircase block is traced from the plan, and the neighbouring units carry no brand names because no tenant is verified.</p>',
+       src: 'Source: Exhibit C (unscaled plan) · MarketcityKurla (2018 frontage photo, Wikimedia Commons) · © OpenStreetMap contributors',
+       notes: '<p>Overhead view of the 50 m horizontal boundary, marked once at the mall court. The surroundings rise last, outward from the reference point. The corridor follows the plan’s curved frontage, and the staircase block is traced from the plan. The 2018 frontage photo (R1 in docs/PHOTO-REFERENCES.md) informs the curved dark inlay and overhead ring; their dimensions are illustrative. The neighbouring units carry no brand names because no tenant is verified.</p>',
     },
 
     /* ============================== FILE 01 ============================== */
     {
       ch: 1, card: { file: 'FILE 01 / 10', kicker: 'BRAND ANALYSIS · CORPORATE OVERVIEW', title: 'The Target', sub: 'Zara is Inditex’s flagship brand, run in India through a Tata joint venture' },
-      cam: { p: [14, 16, 42], l: [6, 4, -8], fov: 40, d: 4, orbit: 0.012 },
+      cam: { p: [19, 12, 42], l: [5, 3.8, -6], fov: 43, via: [[26, 48, 52]], d: 4.4, orbit: 0.007 },
       st: { wire: 0, grid: 0 },
       panel: {
         pos: 'p-left', html: box(`${kick('01 · Ownership')}${hl('Who really runs the store?')}
@@ -176,7 +176,7 @@
       notes: '<p>FY26 revenue fell 1.2% to ₹2,749 crore; profit fell about 32% to ₹204 crore. The index bars are just the reported percentage changes, drawn to scale.</p>',
     },
     {
-      ch: 1, cam: { p: [-2.5, 2.3, 27], l: [-6.5, 4.6, 0], fov: 42, d: 4.2, push: 1.6 },
+      ch: 1, cam: { p: [-3, 2.55, 25], l: [-6.5, 4.4, 0], fov: 43, via: [[-17, 3.7, 29]], d: 4.2, push: 1.1 },
       panel: {
         pos: 'p-right', html: box(`${kick('03 · Strategy')}${hl('A design-to-store machine')}
         <div class="loop r"><svg viewBox="0 0 400 312">
@@ -328,8 +328,9 @@
       notes: '<p>Black figures with badges are staff. They follow loops through the floor — this is how the visit felt to us.</p>',
     },
     {
-      ch: 4, cam: { p: [12, 2.9, -9], l: [4.5, 1.0, -22.6], fov: 46, d: 3.4, push: 0.6 },
+      ch: 4, cam: { p: [12, 2.15, -8], l: [4.5, 1.45, -22.6], fov: 39, d: 3.4, push: 0.65 },
       st: { open: 3, queue: 12 },
+      photoMatch: { src: 'image-4-2.jpg', label: 'Exhibit B · Staffed checkout' },
       panel: {
         pos: 'p-wide-l', html: box(`${kick('Controlling · checkout capacity')}
         <div class="ex-row r">${ex('image-4-2.jpg', 'Queue at a staffed counter behind rope barriers', 'EXHIBIT B')}
@@ -431,6 +432,7 @@
     {
       ch: 6, card: { file: 'FILE 06 / 10', kicker: 'STORE VISITS · CHANGE AND INNOVATION AND MANAGING DIVERSITY', title: 'The Tech', sub: 'Self-checkout and an accessible layout stand out, but few women staff were on the floor' },
       cam: { p: [4.0, 6.8, -17.0], l: [9.0, 6.3, -26], fov: 46, d: 3.8, push: 0.5 },
+      photoMatch: { src: 'image-6-1.jpg', label: 'Exhibit E · Self-checkout' },
       panel: {
         pos: 'p-wide-l', html: box(`${kick('Change &amp; innovation')}
         <div class="ex-row r">${ex('image-6-1.jpg', 'Self-checkout point on the shop floor', 'EXHIBIT E')}${ex('image-6-2.jpg', 'Customers waiting near the checkout area', 'EXHIBIT F', 'b')}</div>
@@ -615,7 +617,7 @@
       note: 'Recommendation 2 comes from the group’s own visit.', src: SRC_VISIT,
     },
     {
-      ch: 10, cam: { p: [12, 2.9, -9], l: [4.5, 1.0, -22.6], fov: 46, d: 3.4, push: 0.5 },
+      ch: 10, cam: { p: [12, 2.15, -8], l: [4.5, 1.45, -22.6], fov: 39, d: 3.4, push: 0.65 },
       st: { open: 6, queue: 4, focusOn: 0 }, tw: { open: [2.6, 2.4], queue: [4.5, 3.4] },
       panel: {
         pos: 'p-left', html: box(`${kick('Move 03 · Controlling')} ${hl('Open more counters <em>at busy times</em>')}
@@ -679,7 +681,7 @@
       notes: '<p>Summarise the ledger: what we can stand behind, what we inferred, what we do not know, and the one open conflict. Close by naming the missing data that would let us claim scale.</p>',
     },
     {
-      ch: 11, cam: { p: [-40, 40, 52], l: [0, 3, -10], fov: 40, d: 5, orbit: 0.01 },
+      ch: 11, cam: { rig: { l: [0, GY, -7.5], fov: 8, tilt: 89.4, az: 0, r: 31 }, d: 4.7 },
       st: { solid: 0, wire: 0, lights: 0, lb: 1 }, tw: { wire: [3.5, 0.4], solid: [2.5, 0] },
       panel: {
         pos: 'p-title', delay: 2000, html: `<div class="ttl">
@@ -692,7 +694,7 @@
       notes: '<p>Close and take questions. The next beat shows the reference list.</p>',
     },
     {
-      ch: 11, cam: { p: [-40, 40, 52], l: [0, 3, -10], fov: 40, d: 0.5 },
+      ch: 11,
       st: { lb: 0 },
       panel: {
         pos: 'p-center', html: box(`${kick('Sources &amp; notes')}

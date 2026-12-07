@@ -311,9 +311,12 @@
   const inward = (p, w) => { const dx = CC[0] - p[0], dz = CC[1] - p[1], l = Math.hypot(dx, dz); return [p[0] + dx / l * w, p[1] + dz / l * w]; };
   const withinRing = (p, m = 0.4) => Math.hypot(p[0], p[1]) <= PLAN.ringR + m;
   // corridor band (outer edge = frontage, inner edge = w metres toward the mall court)
-  function corridorShape(w) {
+  function corridorShape(w, offset = 0) {
     const outer = [], inner = [];
-    FCURVE.forEach((p) => { const q = inward(p, w); if (withinRing(p) && withinRing(q)) { outer.push(p); inner.push(q); } });
+    FCURVE.forEach((p) => {
+      const a = inward(p, offset), b = inward(p, w);
+      if (withinRing(p, 0) && withinRing(a, 0) && withinRing(b, 0)) { outer.push(a); inner.push(b); }
+    });
     const s = new T.Shape();
     outer.forEach((p, i) => (i ? s.lineTo(p[0], -p[1]) : s.moveTo(p[0], -p[1])));
     inner.reverse().forEach((p) => s.lineTo(p[0], -p[1]));
@@ -722,7 +725,7 @@
     const n = Math.floor((len - 0.3) / 0.085);
     const base = pick(palette), alt = pick(palette);
     for (let i = 0; i < n; i++) {
-      const t = -len / 2 + 0.15 + i * 0.085;
+      const t = -len / 2 + 0.15 + i * 0.085 + 0.009 * Math.sin(i * 2.4);
       const col = rnd() < 0.7 ? base : rnd() < 0.5 ? alt : pick(palette);
       gs.add(x + (alongZ ? 0 : t), h - 0.03, z + (alongZ ? t : 0), (alongZ ? Math.PI / 2 : 0) + (rnd() - 0.5) * 0.12, col, tag, x, z);
     }
@@ -757,9 +760,13 @@
     const stacks = [];
     for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
       const col = pick(GARM), hgt = 4 + ((rnd() * 4) | 0);
-      for (let k = 0; k < hgt; k++)
-        box(parent, 0.36, 0.035, 0.3, cmat(col, 0.95), x - w / 2 + 0.3 + i * (w - 0.6) / 3, 0.8 + k * 0.037, z - d / 4 + j * d / 2, { bp: false, cast: k === hgt - 1 });
-      stacks.push([x - w / 2 + 0.3 + i * (w - 0.6) / 3, z - d / 4 + j * d / 2]);
+      const stackX = x - w / 2 + 0.3 + i * (w - 0.6) / 3, stackZ = z - d / 4 + j * d / 2;
+      for (let k = 0; k < hgt; k++) {
+        const offset = Math.sin(k * 1.9 + i + j);
+        box(parent, 0.36 - k * 0.003, 0.035, 0.3, cmat(col, 0.95), stackX + offset * 0.007, 0.8 + k * 0.037, stackZ,
+          { ry: offset * 0.025, bp: false, cast: k === hgt - 1 });
+      }
+      stacks.push([stackX, stackZ]);
     }
     tagSince(parent, n0, { piv: [x, 0, z] });
     return stacks;
@@ -923,12 +930,12 @@
       darkSteel: std({ color: 0x7b7f84, metalness: 1, roughness: 0.34 }),
       glass: std({ color: 0x9fb0b8, metalness: 0.85, roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, side: T.DoubleSide }),
       stone: std({ color: 0xe9e6e1, roughness: 0.55 }),
-      fascia: std({ color: 0xd6d1c8, roughness: 0.75 }),
+      fascia: std({ color: 0x19191a, roughness: 0.56 }),
       black: std({ color: 0x121212, roughness: 0.55 }),
       rope: std({ color: 0x151515, roughness: 0.6 }),
-      corridor: std({ color: 0x1a1816, roughness: 0.22, metalness: 0.0, envMapIntensity: 0.25 }),
-      mall: std({ color: 0x141312, roughness: 0.8, envMapIntensity: 0.15 }),
-      unit: std({ color: 0x100f0e, roughness: 0.85, envMapIntensity: 0.15 }),
+      corridor: flr(E0, 0xd7d2ca, 0.28),
+      mall: std({ color: 0xaaa6a0, roughness: 0.8, envMapIntensity: 0.15 }),
+      unit: std({ color: 0x77736e, roughness: 0.85, envMapIntensity: 0.15 }),
       manq: std({ color: 0xf6f4f0, roughness: 0.12, metalness: 0.0, envMapIntensity: 1.35 }),
       ao: bas({ color: 0x000000, map: aoRectTex(), transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       aoLin: bas({ color: 0x000000, map: aoLinTex(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -944,7 +951,7 @@
       light: bas({ color: 0xffffff }),
       warmLight: bas({ color: 0xfff1dc }),
       prp: bas({ color: 0xd9bf98 }),
-      court: std({ color: 0x0b0a09, roughness: 1, envMapIntensity: 0.05 }),
+      court: std({ color: 0x85817b, roughness: 1, envMapIntensity: 0.05 }),
     };
     M.oakC.emissiveMap = M.oakC.map;
     S.emis = [{ m: M.ceil, k: 0.55, lvl: 1 }, { m: M.oakC, k: 0.3, lvl: 2 }];     // ceilings glow with the fixtures (scaled by P.lights)
@@ -1049,11 +1056,44 @@
     const blockLabelMat = bas({ map: labelTex('STAIRCASE BLOCK', 1024, 128, '500 56px "JetBrains Mono", monospace', '#c4ced5'), transparent: true });
     const ringMat = new T.LineBasicMaterial({ color: 0xc8c8c8, transparent: true, opacity: 0, depthWrite: false });
     S.ringMat = ringMat;
+    const boundaryMat = new T.MeshBasicMaterial({ color: 0x242424, side: T.DoubleSide, transparent: true, opacity: 0, depthWrite: false });
+    S.boundaryMat = boundaryMat;
+    const mallPracticals = std({ color: 0xeee9e0, emissive: 0xeef3ff, emissiveIntensity: 0, roughness: 0.65, side: T.DoubleSide });
+    S.mallPracticals = mallPracticals;
     function surroundings(G, lvl) {
       const cy = PLAN.corridorY[lvl], w = PLAN.corridorW[lvl];
       const cs = slab(corridorShape(w), 0.25, [M.corridor, M.mall]); cs.position.y = cy; cs.receiveShadow = true; cs.userData.st = { cat: 'out', ord: 0, piv: [0, cy - 1.75, 0] }; G.add(cs);
       if (lvl === 0) {                                    // mall court floor (UNKNOWN extent), clipped at the 50 m ring
-        const d = new T.Mesh(new T.CircleGeometry(PLAN.ringR, 96).rotateX(-Math.PI / 2), M.court); d.position.y = cy - 0.06; d.receiveShadow = true; d.userData.bp = false; d.userData.st = { cat: 'court', piv: [0, cy - 0.06, 1] }; G.add(d);
+        // R1 (2018): dark inlay and a curved overhead ring follow the frontage.
+        // The band widths, height and lighting positions are illustrative.
+        const mallStart = G.children.length;
+        G.add(flat(corridorShape(1.08, 0.94), M.black, cy + 0.008));
+        G.add(flat(corridorShape(1.44, 1.39), M.black, cy + 0.008));
+        const soffit = slab(corridorShape(1.6, 0.9), 0.16, M.stone);
+        soffit.position.y = cy + H - 0.12;
+        soffit.userData.bp = false;
+        G.add(soffit);
+        G.add(flat(corridorShape(1.35, 1.28), mallPracticals, soffit.position.y - 0.162));
+        tagSince(G, mallStart, { cat: 'out', piv: [0, cy, 0] });
+        const courtY = cy - 0.06, segments = 180;
+        const d = new T.Mesh(new T.CircleGeometry(PLAN.ringR, segments).rotateX(-Math.PI / 2), M.court); d.position.y = courtY; d.receiveShadow = true; d.userData.bp = false; d.userData.st = { cat: 'court', piv: [0, courtY, 1] }; G.add(d);
+        // Draw a single radius outline on the court plane. Rings on the other
+        // floors project to different screen positions in the oblique view.
+        const points = [], ringY = courtY + 0.005, inset = 1 - 0.28 / PLAN.ringR;
+        for (let k = 0; k < segments; k++) {
+          const a = k * 2 * Math.PI / segments, b = (k + 1) * 2 * Math.PI / segments;
+          const x = PLAN.ringR * Math.cos(a), z = -PLAN.ringR * Math.sin(a);
+          const endX = x + 0.6 * (PLAN.ringR * Math.cos(b) - x);
+          const endZ = z + 0.6 * (-PLAN.ringR * Math.sin(b) - z);
+          points.push(x, ringY, z, endX, ringY, endZ, x * inset, ringY, z * inset,
+            endX, ringY, endZ, endX * inset, ringY, endZ * inset, x * inset, ringY, z * inset);
+        }
+        const ringGeo = new T.BufferGeometry();
+        ringGeo.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+        const boundary = new T.Mesh(ringGeo, boundaryMat);
+        boundary.userData.bp = false;
+        boundary.userData.st = d.userData.st;
+        G.add(boundary);
         // provisional reference point marker
         const n0 = G.children.length;
         cyl(G, 0.025, 2.4, M.prp, 0, 1.2, 0, { bp: false, seg: 8 });
@@ -1072,17 +1112,19 @@
         plane(ug, 7, 0.08, M.warmLight, 0, 3.3, 6.04, 0);
         box(ug, 7.2, 0.85, 0.12, M.unitFascia, 0, 3.9, 6.06, { bp: false });                // fascia plate on the shopfront, facing the corridor
         plane(ug, 4.8, 0.6, unitLabelMat, 0, 3.9, 6.125, 0);
+        // Generic facade divisions only: neighbour identity and actual fit-out are unknown.
+        [-3.45, 0, 3.45].forEach((x) => box(ug, 0.08, 3.1, 0.09, M.steel, x, 1.55, 6.13, { bp: false }));
+        box(ug, 7, 0.08, 0.09, M.steel, 0, 0.08, 6.13, { bp: false });
+        // Shallow stone surrounds give the placeholder frontage some depth without modelling a tenant interior.
+        [-3.73, 3.73].forEach((x) => box(ug, 0.29, 3.48, 0.34, M.stone, x, 1.74, 6.11, { bp: false }));
+        box(ug, 7.75, 0.16, 0.36, M.stone, 0, 3.43, 6.11, { bp: false });
+        box(ug, 7.15, 0.1, 0.26, M.darkSteel, 0, 0.06, 6.16, { bp: false });
       });
       // mall staircase block, outside the store (INFERRED)
       const b = PLAN.block, p0 = px([b[0], b[1]]), p1 = px([b[2], b[3]]), nb = G.children.length;
       box(G, p1[0] - p0[0], H, p1[1] - p0[1], M.unit, (p0[0] + p1[0]) / 2, cy + H / 2, (p0[1] + p1[1]) / 2, { bp: true });
       plane(G, 6, 0.75, blockLabelMat, (p0[0] + p1[0]) / 2, cy + 2.3, p1[1] + 0.03, 0);
       tagSince(G, nb, { cat: 'out', piv: [(p0[0] + p1[0]) / 2, cy, (p0[1] + p1[1]) / 2] });
-      // 50 m ring (thin dashed line) at every level
-      const rp = [];
-      for (let k = 0; k < 180; k++) { const a = k / 180 * Math.PI * 2, a2 = a + Math.PI * 2 / 180 * 0.6; rp.push(PLAN.ringR * Math.cos(a), cy + 0.03, PLAN.ringR * Math.sin(a), PLAN.ringR * Math.cos(a2), cy + 0.03, PLAN.ringR * Math.sin(a2)); }
-      const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(rp, 3));
-      const rl = new T.LineSegments(rg, ringMat); rl.frustumCulled = false; G.add(rl);
       // mall void / gallery edge, from the dashed arc on the plan (INFERRED)
       const edge = FCURVE.map((p) => inward(p, PLAN.corridorW['1'])).filter((p) => withinRing(p));
       if (lvl === 1) {
@@ -1250,7 +1292,7 @@
     }
     {
       const a = FR[PLAN.doorSeg], b = FR[PLAN.doorSeg + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-      const logo = new T.Mesh(new T.PlaneGeometry(3.9, 1.22), bas({ map: zaraLogoTex('#0d0d0d'), transparent: true }));
+      const logo = new T.Mesh(new T.PlaneGeometry(3.9, 1.22), bas({ map: zaraLogoTex('#f2f0eb'), transparent: true, toneMapped: false }));
       logo.position.set((a[0] + b[0]) / 2 + dz / len * 0.22, 5.23, (a[1] + b[1]) / 2 - dx / len * 0.22); logo.rotation.y = Math.atan2(dz / len, -dx / len); logo.userData.bp = false; logo.userData.st = { cat: 'logo', piv: [logo.position.x, 5.23, logo.position.z] }; F1.add(logo);
       S.logo = logo;
     }
@@ -1790,21 +1832,21 @@
     scene.environment = E0;
     /* Physically based set-up (renderer.physicallyCorrectLights): spots in candela, hemisphere ~pi x legacy.
        Everything below is fed through S.lights base values; the engine scales them by P.lights. */
-    const hemi = new T.HemisphereLight(0xfff6ec, 0x8a847a, 0); hemi.userData.base = 0.8; scene.add(hemi);       // ground colour = floor bounce
-    const key = new T.DirectionalLight(0xfff4e6, 0.0); key.userData.base = 0.7; key.position.set(14, 40, 20); key.target.position.set(0, 0, -11);
+    const hemi = new T.HemisphereLight(0xfffaf5, 0xb3ada4, 0); hemi.userData.base = 1.45; scene.add(hemi);       // ground colour = floor bounce
+    const key = new T.DirectionalLight(0xfff8ef, 0.0); key.userData.base = 0.85; key.position.set(14, 40, 20); key.target.position.set(0, 0, -11);
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 90 });
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
     scene.add(key, key.target);
     // a few wide, soft ceiling spots per level (cone 60 deg, full penumbra, decay 2); range stops them reaching the next level
     const mkSpot = (col, x, y, z, base) => { const l = new T.SpotLight(col, 0, 11, 1.05, 1, 2); l.position.set(x, y, z); l.target.position.set(x, y - 4, z); l.userData.base = base; scene.add(l, l.target); return l; };
-    const NEU = 0xfff0e2, WARM = 0xffd9b0;
+    const NEU = 0xfff6ee, WARM = 0xffe7cf;
     const spots = [
       mkSpot(NEU, -8, 4.4, -9, 32), mkSpot(NEU, 8, 4.4, -3, 32), mkSpot(NEU, CX, 4.4, -20, 32),
       mkSpot(WARM, -6, 9.4, -8, 30), mkSpot(WARM, 8, 9.4, -12, 30), mkSpot(WARM, CX, 9.4, -21, 30),
       mkSpot(NEU, -6, -0.6, -8, 30), mkSpot(NEU, 8, -0.6, -13, 30),
     ];
-    const pOut = new T.PointLight(0xffd2a0, 0, 36, 2); pOut.userData.base = 150; pOut.position.set(-2, 7, 8); scene.add(pOut);   // mall corridor: warmer, dimmer
+    const pOut = new T.PointLight(0xf0f4ff, 0, 36, 2); pOut.userData.base = 150; pOut.position.set(-2, 7, 8); scene.add(pOut);
     const spot = new T.SpotLight(0xfff2de, 0, 22, 0.42, 0.6, 2); spot.position.set(0, 12, 0); spot.userData.base = 110; scene.add(spot, spot.target);
     S.lights = { hemi, key, spots, pOut, spot };
 
