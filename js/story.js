@@ -61,7 +61,7 @@
       panel: { pos: 'p-top-l', delay: 1200, html: box(`${kick('Schematic 01 · Photo-informed reconstruction')}${hl('Reconstructing the target')}<div class="tx r">The outline is traced from the posted evacuation plan (Exhibit C), which has no scale ${TAG.inferred} Dimensions use that inferred scale; none is measured. Materials follow our photographs. <b>Not an architectural plan or a verified 1:1 replica</b> — zone, lift and entrance positions are illustrative.</div>`) },
       labels: [
         { p: [1, 0, 3.4], t: 'ENTRANCE · position inferred' }, { p: [CXC, 0, -23.2], t: 'STAFFED COUNTERS' }, { p: [CXC, 0, -17.6], t: 'QUEUE LANES' },
-        { p: [-15, 0, -11.4], t: 'LIFT · position illustrative' }, { p: [14.4, 0, 9.6], t: 'CIRCULAR STAIR · inferred' }, { p: [-11.5, 0, -4.2], t: 'WOMAN' },
+        { p: [-15, 0, -11.4], t: 'LIFT · position illustrative' }, { p: [14.4, 0, 6.2], t: 'CIRCULAR STAIR · inferred' }, { p: [-11.5, 0, -4.2], t: 'WOMAN' },
         { p: [14, 0, -7.5], t: 'MAN' }, { p: [14.2, 0, -21.4], t: 'SALE RACKS' }, { p: [-6, 0, 5.4], t: 'MALL CORRIDOR' },
         { p: [(DIM.minX + DIM.maxX) / 2, GY, DIM.minZ - 2.6], t: `≈${Math.round(DIM.w)} m · inferred scale`, dim: true },
         { p: [DIM.minX - 2.6, GY, (DIM.minZ + DIM.maxZ) / 2], t: `≈${Math.round(DIM.d)} m · inferred scale`, dim: true },
@@ -119,7 +119,7 @@
           ${it('', 'The sign’s second Woman digit reads “1”; a “−1” would match the recollection exactly', TAG.conflict)}
           ${it('', 'Finish, ceiling height and the stair landing are not known', TAG.unknown)}
         </div>`) },
-      labels: [{ p: [-9, -2.6, -8], t: 'WOMAN RACKS · illustrative' }, { p: [8, -2.6, -16], t: 'KIDS RACKS · illustrative' }, { p: [-18.4, -2.7, 3], t: 'LEVEL −1 · inferred' }],
+      labels: [{ p: [-9, -2.6, -8], t: 'WOMAN RACKS · illustrative' }, { p: [8, -2.6, -16], t: 'KIDS RACKS · illustrative' }, { p: [15.5, -1.2, 1.5], t: 'LEVEL −1 · inferred' }],
       src: 'Source: Lift sign (Exhibit A) · crew recollection, 3 Dec 2026 · ' + DISC,
       notes: '<p>The build pauses at the lowest level: walls, glazing, ceiling, lights, fixtures, then people. Say what the evidence is: the lift sign lists Kids without a floor number, and the crew recalls the bottom floor as women and kids. The digit on the sign reads “1”, not “−1” — that is a conflict we keep, not resolve. Finish and heights are unknown.</p>',
     },
