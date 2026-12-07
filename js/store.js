@@ -57,6 +57,55 @@
     }
   };
   S.stairC = SC; S.stairR = STAIR_R; S.here = HERE;
+  // plan extents (model metres at the INFERRED scale K) for the blueprint dimension strings
+  {
+    const xs = OUTLINE.map((p) => p[0]), zs = OUTLINE.map((p) => p[1]);
+    S.dims = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), stairD: 2 * STAIR_R };
+    S.dims.w = S.dims.maxX - S.dims.minX; S.dims.d = S.dims.maxZ - S.dims.minZ;
+  }
+  // construction sequence: rear-left outline corner = origin of every corner-out sweep
+  const CORNER = OUTLINE.reduce((best, p) => (Math.hypot(p[0] - S.dims.minX, p[1] - S.dims.minZ) < Math.hypot(best[0] - S.dims.minX, best[1] - S.dims.minZ) ? p : best), OUTLINE[0]);
+  const MAXD = Math.max(...OUTLINE.map((p) => Math.hypot(p[0] - CORNER[0], p[1] - CORNER[1])));
+  const dnC = (x, z) => Math.min(1, Math.hypot(x - CORNER[0], z - CORNER[1]) / MAXD);
+  S.corner = CORNER;
+  /* Construction patch, shared by every material that draws staged geometry (and the shadow depth material).
+     aB = (channel, delay, window, mode), aP = pivot in the mesh's own space (post-instance). The engine writes the
+     channel progress values into S.bld.u. A mesh without aB reads (0,0,0,1): channel 0, window 0 = always built. */
+  S.bld = { u: { value: new Float32Array(9) }, corner: { value: new T.Vector2(CORNER[0], CORNER[1]) }, maxD: { value: MAXD } };
+  S.bld.u.value[0] = 1;
+  const BLD_V = `
+    vec4 mvPosition = vec4( transformed, 1.0 );
+    #ifdef USE_INSTANCING
+      mvPosition = instanceMatrix * mvPosition;
+    #endif
+    float bP = uBld[int(aB.x + 0.5)];
+    vB = vec4(bP, aB.yzw); vL = mvPosition.xyz; vQ = aP;
+    if (aB.w < 1.5) {
+      float bk = aB.z > 0.0 ? clamp((bP - aB.y) / aB.z, 0.0, 1.0) : 1.0;
+      bk = 1.0 - pow(1.0 - bk, 3.0);                                   // ease-out cubic per element
+      vec3 bs = aB.w < 0.5 ? vec3(1.0, bk, 1.0) : vec3(bk);
+      if (bk <= 0.0) bs = vec3(0.0);                                   // unbuilt: collapse to a point (no flat sliver to z-fight)
+      mvPosition.xyz = aP + (mvPosition.xyz - aP) * bs;
+    }
+    mvPosition = modelViewMatrix * mvPosition;
+    gl_Position = projectionMatrix * mvPosition;`;
+  const BLD_F = `
+    if (vB.w > 1.5) {                                                   // clad: 1.2 m tiles appear in a sweep and rise to height vQ.x
+      vec2 bt = (floor(vL.xz / 1.2) + 0.5) * 1.2, bo = vQ.z > 0.5 ? vec2(0.0) : uCorner;
+      float bd = vB.y + vB.z * 0.45 * clamp(length(bt - bo) / (vQ.z > 0.5 ? 50.0 : uMaxD), 0.0, 1.0);
+      float bk = clamp((vB.x - bd) / (vB.z * 0.55), 0.0, 1.0);
+      bk = 1.0 - pow(1.0 - bk, 3.0);
+      if (bk <= 0.0 || vL.y - vQ.y > bk * vQ.x + 0.003) discard;
+    }`;
+  function bldPatch(sh) {
+    sh.uniforms.uBld = S.bld.u; sh.uniforms.uCorner = S.bld.corner; sh.uniforms.uMaxD = S.bld.maxD;
+    sh.vertexShader = 'attribute vec4 aB;\nattribute vec3 aP;\nuniform float uBld[9];\nvarying vec4 vB;\nvarying vec3 vL;\nvarying vec3 vQ;\n' + sh.vertexShader.replace('#include <project_vertex>', BLD_V);
+    sh.fragmentShader = 'varying vec4 vB;\nvarying vec3 vL;\nvarying vec3 vQ;\nuniform vec2 uCorner;\nuniform float uMaxD;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + BLD_F);
+  }
+  S.bldDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+  S.bldDepth.onBeforeCompile = bldPatch;
+  // marks every child added to G since index n with a stage tag (pivot / category), unless it carries its own
+  const tagSince = (G, n, st) => { for (let i = n; i < G.children.length; i++) if (!G.children[i].userData.st) G.children[i].userData.st = st; };
 
   /* ---------------- materials ---------------- */
   function reg(m, p) {
@@ -212,6 +261,7 @@
     }
     return c;
   }
+  S.inPoly = inPoly;
   const inPolyM = (x, z, m = 0.9) => inPoly(x, z) && inPoly(x + m, z) && inPoly(x - m, z) && inPoly(x, z + m) && inPoly(x, z - m);
 
   // shape coordinates are (x, -z): extrusion is rotated flat, see slab()
@@ -638,7 +688,7 @@
   function makeGarmentSystem(parent) {
     const list = []; // {pos, ry, color, rail}
     return {
-      add(x, y, z, ry, col, tag) { list.push({ x, y, z, ry, col, tag }); },
+      add(x, y, z, ry, col, tag, px, pz) { list.push({ x, y, z, ry, col, tag, px, pz }); },
       build() {
         const geo = garmentGeo();
         const mat = S.garmentMat || (S.garmentMat = std({ color: 0xffffff, roughness: 0.93, vertexColors: true, map: fabricTex() }));
@@ -660,7 +710,7 @@
     };
   }
   function rack(parent, gs, M, x, z, len, alongZ, h = 1.55, palette = GARM, tag) {
-    const ry = alongZ ? 0 : Math.PI / 2;
+    const ry = alongZ ? 0 : Math.PI / 2, n0 = parent.children.length;
     const dx = alongZ ? 0 : len / 2, dz = alongZ ? len / 2 : 0;
     cyl(parent, 0.022, h, M.steel, x - dx, h / 2, z - dz, { cast: true });
     cyl(parent, 0.022, h, M.steel, x + dx, h / 2, z + dz, { cast: true });
@@ -674,13 +724,14 @@
     for (let i = 0; i < n; i++) {
       const t = -len / 2 + 0.15 + i * 0.085;
       const col = rnd() < 0.7 ? base : rnd() < 0.5 ? alt : pick(palette);
-      gs.add(x + (alongZ ? 0 : t), h - 0.03, z + (alongZ ? t : 0), (alongZ ? Math.PI / 2 : 0) + (rnd() - 0.5) * 0.12, col, tag);
+      gs.add(x + (alongZ ? 0 : t), h - 0.03, z + (alongZ ? t : 0), (alongZ ? Math.PI / 2 : 0) + (rnd() - 0.5) * 0.12, col, tag, x, z);
     }
+    tagSince(parent, n0, { piv: [x, 0, z] });
   }
   // Continuous counter / table: dark recessed toe-kick, body inset 4 cm, overhanging stone top slab, bright lip.
   // Long axis along x (o.alongZ turns it 90 deg). Top surface at height h.
   function slabBox(parent, M, cx, cz, len, d, h, bodyMat, o = {}) {
-    const g = new T.Group(); g.position.set(cx, 0, cz); if (o.alongZ) g.rotation.y = Math.PI / 2; parent.add(g);
+    const g = new T.Group(); g.position.set(cx, 0, cz); if (o.alongZ) g.rotation.y = Math.PI / 2; g.userData.st = { piv: [cx, 0, cz] }; parent.add(g);
     const topT = 0.035, toe = 0.10, bh = h - toe - topT;
     box(g, len - 0.12, toe, d - 0.12, M.toe, 0, toe / 2, 0);
     box(g, len - 0.08, bh, d - 0.08, bodyMat, 0, toe + bh / 2, 0, { cast: true });
@@ -692,7 +743,7 @@
   }
   // small POS monitor on a stem, facing the staff side (-z), tilted back; returns the face plane (the engine swaps its material)
   function posScreen(parent, M, x, y, z) {
-    const g = new T.Group(); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.set(-0.25, Math.PI, 0); parent.add(g);
+    const g = new T.Group(); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.set(-0.25, Math.PI, 0); g.userData.st = { piv: [x, y, z] }; parent.add(g);
     box(g, 0.32, 0.22, 0.03, M.black, 0, 0.13, 0, { bp: false });
     box(g, 0.05, 0.1, 0.03, M.black, 0, 0.03, -0.01, { bp: false });
     const f = new T.Mesh(new T.PlaneGeometry(0.29, 0.19), M.screenOff); f.position.set(0, 0.13, 0.0165); f.userData.bp = false; f.userData.dyn = true; g.add(f);
@@ -700,6 +751,7 @@
   }
   function table(parent, M, x, z, w = 1.9, d = 0.95, top = 'stone') {
     if (FPL) FPL.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
+    const n0 = parent.children.length;
     slabBox(parent, M, x, z, w, d, 0.78, top === 'oak' ? M.oakT : M.stoneB);
     aoPatch(parent, M, x, z, w + 0.6, d + 0.6);
     const stacks = [];
@@ -709,13 +761,14 @@
         box(parent, 0.36, 0.035, 0.3, cmat(col, 0.95), x - w / 2 + 0.3 + i * (w - 0.6) / 3, 0.8 + k * 0.037, z - d / 4 + j * d / 2, { bp: false, cast: k === hgt - 1 });
       stacks.push([x - w / 2 + 0.3 + i * (w - 0.6) / 3, z - d / 4 + j * d / 2]);
     }
+    tagSince(parent, n0, { piv: [x, 0, z] });
     return stacks;
   }
   /* Mannequins: glossy porcelain-white, faceless egg heads, no hair, stiff
      sculpted pose, mounted on a chrome rod and disc — read as fixtures. */
   const manqTorso = lathe([[0, 0], [0.15, 0], [0.128, 0.12], [0.12, 0.2], [0.145, 0.31], [0.152, 0.39], [0.158, 0.46], [0.1, 0.53], [0.045, 0.55], [0, 0.555]], 28);
   function mannequin(parent, M, x, z, ry, garment, dress) {
-    const g = new T.Group(); g.position.set(x, 0.2, z); g.rotation.y = ry;
+    const g = new T.Group(); g.position.set(x, 0.2, z); g.rotation.y = ry; g.userData.st = { piv: [x, 0, z] };
     const gl = M.manq, cloth = cmat(garment, 0.9);
     const add = (geo, mat, px, py, pz, o = {}) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); if (o.rx) m.rotation.x = o.rx; if (o.rz) m.rotation.z = o.rz; if (o.s) m.scale.set(...o.s); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
     // chrome display stand
@@ -750,7 +803,8 @@
       const a = FR[i], b = FR[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ry = Math.atan2(-dz, dx);
       const ux = dx / len, uz = dz / len, nx = uz, nz = -ux;          // n = outward (mall side)
-      box(parent, 0.09, h, 0.14, M.darkSteel, a[0], h / 2, a[1], { ry });
+      box(parent, 0.09, h, 0.14, M.darkSteel, a[0], h / 2, a[1], { ry }).userData.st = { cat: 'frame' };
+      const n0 = parent.children.length;
       if (door && i === PLAN.doorSeg) {
         // entrance portal (INFERRED position)
         box(parent, len, 0.32, 0.22, M.darkSteel, mx, 3.0, mz, { ry });
@@ -761,9 +815,10 @@
         plane(parent, len, h, M.glass, mx, h / 2, mz, ry, { bp: true });
         box(parent, len, 0.12, 0.05, M.darkSteel, mx, 0.06, mz, { ry });
       }
+      tagSince(parent, n0, { cat: 'pane', ord: i / (FR.length - 2), piv: [mx, 0, mz] });     // panes grow in one by one along the frontage
     }
     const e = FR[FR.length - 1];
-    box(parent, 0.09, h, 0.14, M.darkSteel, e[0], h / 2, e[1]);
+    box(parent, 0.09, h, 0.14, M.darkSteel, e[0], h / 2, e[1]).userData.st = { cat: 'frame' };
   }
 
   /* ---------------- signage drawers ---------------- */
@@ -920,7 +975,8 @@
         const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
         let nx = dz / len, nz = -dx / len;
         if (!inPoly(mx + nx * 0.6, mz + nz * 0.6)) { nx = -nx; nz = -nz; }
-        box(G, len + 0.3, H, 0.3, mat, mx, H / 2, mz, { ry: Math.atan2(-dz, dx) });
+        box(G, len + 0.3, H, 0.3, mat, mx, H / 2, mz, { ry: Math.atan2(-dz, dx) }).userData.st = { cat: 'wall' };
+        const n0 = G.children.length;
         aoStrip(G, M, mx + nx * 0.15, mz + nz * 0.15, len, Math.atan2(nx, nz));
         if (sc && len > 1.8) {
           const n = Math.max(1, Math.round(len / 2.8)), ux = dx / len, uz = dz / len;
@@ -929,6 +985,7 @@
             plane(G, 1.9, 2.5, sc, a[0] + ux * t + nx * 0.158, 4.58 - 1.25, a[1] + uz * t + nz * 0.158, Math.atan2(nx, nz));
           }
         }
+        tagSince(G, n0, { cat: 'wallx' });
       });
     }
     // circular stair (INFERRED): one continuous helix, a0 = start angle (deg, x = cos, z = sin)
@@ -941,21 +998,21 @@
         for (let k = seg; k >= 0; k--) { const t = a - da / 2 + da * k / seg; sh.lineTo(st.col * Math.cos(t), -st.col * Math.sin(t)); }
         const g = new T.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: false });
         g.rotateX(-Math.PI / 2);
-        const m = new T.Mesh(g, M.stone); m.position.set(SC[0], i * rise - 0.16, SC[1]); m.castShadow = true; m.receiveShadow = true; G.add(m);
+        const m = new T.Mesh(g, M.stone); m.position.set(SC[0], i * rise - 0.16, SC[1]); m.castShadow = true; m.receiveShadow = true; m.userData.st = { cat: 'stair', ord: (i - 1) / (n - 1), piv: [SC[0], i * rise - 0.16, SC[1]] }; G.add(m);
       }
-      cyl(G, st.col, FLOOR, M.stone, SC[0], FLOOR / 2, SC[1], { seg: 24 });
+      cyl(G, st.col, FLOOR, M.stone, SC[0], FLOOR / 2, SC[1], { seg: 24 }).userData.st = { cat: 'frame' };
       const pts = [];
       for (let i = 0; i <= 90; i++) { const u = i / 90, a = a0r + turn * u; pts.push(new T.Vector3(SC[0] + (STAIR_R - 0.05) * Math.cos(a), rise + u * (FLOOR - rise) + 0.95, SC[1] + (STAIR_R - 0.05) * Math.sin(a))); }
-      const rail = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 0.022, 6), M.steel); rail.userData.bp = false; rail.castShadow = true; G.add(rail);
+      const rail = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 0.022, 6), M.steel); rail.userData.bp = false; rail.castShadow = true; rail.userData.st = { cat: 'rail' }; G.add(rail);
     }
     // glass balustrade around the stair opening with a gap where the stair lands (gap centre in deg)
     function holeRail(G, gap) {
       const half = 17, rr = HOLE_R - 0.02;
       const gl = new T.Mesh(new T.CylinderGeometry(rr, rr, 1.05, 48, 1, true, (90 - gap + half) * Math.PI / 180, (360 - 2 * half) * Math.PI / 180), M.glass);
-      gl.position.set(SC[0], 0.53, SC[1]); gl.userData.bp = false; G.add(gl);
+      gl.position.set(SC[0], 0.53, SC[1]); gl.userData.bp = false; gl.userData.st = { cat: 'rail' }; G.add(gl);
       const pts = [];
       for (let i = 0; i <= 40; i++) { const a = (gap + half + (360 - 2 * half) * i / 40) * Math.PI / 180; pts.push(new T.Vector3(SC[0] + rr * Math.cos(a), 1.08, SC[1] + rr * Math.sin(a))); }
-      const r = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 60, 0.025, 6), M.steel); r.userData.bp = false; G.add(r);
+      const r = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 60, 0.025, 6), M.steel); r.userData.bp = false; r.userData.st = { cat: 'rail' }; G.add(r);
     }
     function downlights(G) {
       const dl = [];
@@ -974,15 +1031,16 @@
       const m4 = new T.Matrix4(), blk = new T.Color(0x000000);
       dl.forEach((p, i) => { m4.makeTranslation(p[0], 4.565, p[1]); dlm.setMatrixAt(i, m4); dlm.setColorAt(i, new T.Color(0x222222)); m4.makeTranslation(p[0], 4.566, p[1]); trm.setMatrixAt(i, m4); m4.makeTranslation(p[0], 4.55, p[1]); hm.setMatrixAt(i, m4); hm.setColorAt(i, blk); });
       G.add(dlm, hm, trm);
-      return { mesh: dlm, halo: hm, trim: trm, n: dl.length, th: dl.map(() => rnd() * 0.85) };
+      return { mesh: dlm, halo: hm, trim: trm, n: dl.length, pts: dl, th: dl.map((p) => dnC(p[0], p[1])) };      // switch on in a sweep from the corner
     }
     function liftUnit(parent) {         // position ILLUSTRATIVE: on the back wall of the left wing
-      const z = -13.0;
+      const z = -13.0, n0 = parent.children.length;
       FPL.push([-16.2, -13.2, -13.8, -12.8]);
       box(parent, 2.3, 2.75, 0.08, M.darkSteel, -15, 1.375, z);
       box(parent, 0.79, 2.45, 0.04, M.steel, -15.4, 1.225, z + 0.06, { cast: true });
       box(parent, 0.79, 2.45, 0.04, M.steel, -14.6, 1.225, z + 0.06, { cast: true });
       box(parent, 0.08, 0.3, 0.03, M.steel, -13.7, 1.15, z + 0.02);
+      tagSince(parent, n0, { cat: 'frame', piv: [-15, 0, z] });
     }
     const labelTex = (t, w = 1024, h = 128, f = '500 44px "JetBrains Mono", monospace', c = '#b8c4cc') => letteringTex([{ t, f, x: w / 2, y: h / 2, a: 'center', c }], { w, h });
 
@@ -993,19 +1051,21 @@
     S.ringMat = ringMat;
     function surroundings(G, lvl) {
       const cy = PLAN.corridorY[lvl], w = PLAN.corridorW[lvl];
-      const cs = slab(corridorShape(w), 0.25, [M.corridor, M.mall]); cs.position.y = cy; cs.receiveShadow = true; G.add(cs);
+      const cs = slab(corridorShape(w), 0.25, [M.corridor, M.mall]); cs.position.y = cy; cs.receiveShadow = true; cs.userData.st = { cat: 'out', ord: 0, piv: [0, cy - 1.75, 0] }; G.add(cs);
       if (lvl === 0) {                                    // mall court floor (UNKNOWN extent), clipped at the 50 m ring
-        const d = new T.Mesh(new T.CircleGeometry(PLAN.ringR, 96), M.court); d.rotation.x = -Math.PI / 2; d.position.y = cy - 0.06; d.receiveShadow = true; d.userData.bp = false; G.add(d);
+        const d = new T.Mesh(new T.CircleGeometry(PLAN.ringR, 96).rotateX(-Math.PI / 2), M.court); d.position.y = cy - 0.06; d.receiveShadow = true; d.userData.bp = false; d.userData.st = { cat: 'court', piv: [0, cy - 0.06, 1] }; G.add(d);
         // provisional reference point marker
+        const n0 = G.children.length;
         cyl(G, 0.025, 2.4, M.prp, 0, 1.2, 0, { bp: false, seg: 8 });
         const ball = new T.Mesh(new T.SphereGeometry(0.1, 14, 10), M.prp); ball.position.set(0, 2.45, 0); ball.userData.bp = false; G.add(ball);
         const disc = new T.Mesh(new T.RingGeometry(0.18, 0.24, 32), M.prp); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; disc.userData.bp = false; G.add(disc);
+        tagSince(G, n0, { cat: 'prp', piv: [0, 0, 0] });
       }
       // anonymous neighbouring units (positions ILLUSTRATIVE, tenants UNKNOWN)
       PLAN.units.forEach((deg) => {
         const a = deg * Math.PI / 180, r = CR + 6.5, ux = CC[0] + r * Math.cos(a), uz = CC[1] + r * Math.sin(a);
         if (Math.hypot(ux, uz) > PLAN.ringR + 2) return;
-        const ug = new T.Group(); ug.position.set(ux, cy, uz); ug.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); G.add(ug);
+        const ug = new T.Group(); ug.position.set(ux, cy, uz); ug.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); ug.userData.st = { cat: 'out', piv: [ux, cy, uz] }; G.add(ug);
         box(ug, 9, H, 12, M.unit, 0, H / 2, 0, { bp: true });
         plane(ug, 7, 3.0, M.unitGlow, 0, 1.55, 6.02, 0, { bp: false });
         plane(ug, 7, 3.0, M.glass, 0, 1.55, 6.03, 0, { bp: false });
@@ -1014,9 +1074,10 @@
         plane(ug, 4.8, 0.6, unitLabelMat, 0, 3.9, 6.125, 0);
       });
       // mall staircase block, outside the store (INFERRED)
-      const b = PLAN.block, p0 = px([b[0], b[1]]), p1 = px([b[2], b[3]]);
+      const b = PLAN.block, p0 = px([b[0], b[1]]), p1 = px([b[2], b[3]]), nb = G.children.length;
       box(G, p1[0] - p0[0], H, p1[1] - p0[1], M.unit, (p0[0] + p1[0]) / 2, cy + H / 2, (p0[1] + p1[1]) / 2, { bp: true });
       plane(G, 6, 0.75, blockLabelMat, (p0[0] + p1[0]) / 2, cy + 2.3, p1[1] + 0.03, 0);
+      tagSince(G, nb, { cat: 'out', piv: [(p0[0] + p1[0]) / 2, cy, (p0[1] + p1[1]) / 2] });
       // 50 m ring (thin dashed line) at every level
       const rp = [];
       for (let k = 0; k < 180; k++) { const a = k / 180 * Math.PI * 2, a2 = a + Math.PI * 2 / 180 * 0.6; rp.push(PLAN.ringR * Math.cos(a), cy + 0.03, PLAN.ringR * Math.sin(a), PLAN.ringR * Math.cos(a2), cy + 0.03, PLAN.ringR * Math.sin(a2)); }
@@ -1041,9 +1102,10 @@
 
     /* =========================== LEVEL 0 (ground, mall entry) =========================== */
     FPL = FP['0'];
-    const s0 = slab(footprint(true), 0.25, [M.floor, M.stone]); s0.receiveShadow = true; F0.add(s0);
+    const SLAB = (d) => ({ cat: 'slab', piv: [0, -d - 1.5, 0] });       // slabs rise from 1.5 m below their final level
+    const s0 = slab(footprint(true), 0.25, [M.floor, M.stone]); s0.receiveShadow = true; s0.userData.st = SLAB(0.25); F0.add(s0);
     walls(F0, M.wallP, glowMat('scallop', 0xfff1e6, 0.42, 1));
-    F0.add(flat(footprint(true), M.ceil, 4.58));
+    const c0 = flat(footprint(true), M.ceil, 4.58); c0.userData.st = { cat: 'ceil', piv: [0, 4.58, 0] }; F0.add(c0);
     facade(F0, M, H, true);
     S.downlights = downlights(F0); S.downlights.lvl = 1;
     stair(F0, PLAN.stair.a0); holeRail(F0, PLAN.stair.a0);
@@ -1177,23 +1239,23 @@
 
     /* =========================== LEVEL 1 (built at local y=0; lifted to y=5) =========================== */
     FPL = FP['1'];
-    const s1 = slab(footprint(true), 0.4, [M.floor1, M.stone]); s1.receiveShadow = true; F1.add(s1);
+    const s1 = slab(footprint(true), 0.4, [M.floor1, M.stone]); s1.receiveShadow = true; s1.userData.st = SLAB(0.4); F1.add(s1);
     walls(F1, M.oakW, glowMat('scallop', 0xffcf98, 0.4, 2));
     facade(F1, M, H, false);
     holeRail(F1, PLAN.stair.a0 + PLAN.stair.turn);
     // façade fascia + ZARA lettering
     for (let i = 0; i < FR.length - 1; i++) {
       const a = FR[i], b = FR[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-      box(F1, len + 0.02, 1.3, 0.3, M.fascia, (a[0] + b[0]) / 2 + dz / len * 0.05, 5.25, (a[1] + b[1]) / 2 - dx / len * 0.05, { ry: Math.atan2(-dz, dx), cast: true });
+      box(F1, len + 0.02, 1.3, 0.3, M.fascia, (a[0] + b[0]) / 2 + dz / len * 0.05, 5.25, (a[1] + b[1]) / 2 - dx / len * 0.05, { ry: Math.atan2(-dz, dx), cast: true }).userData.st = { cat: 'fascia', ord: i / (FR.length - 2), piv: [(a[0] + b[0]) / 2, 4.6, (a[1] + b[1]) / 2] };
     }
     {
       const a = FR[PLAN.doorSeg], b = FR[PLAN.doorSeg + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       const logo = new T.Mesh(new T.PlaneGeometry(3.9, 1.22), bas({ map: zaraLogoTex('#0d0d0d'), transparent: true }));
-      logo.position.set((a[0] + b[0]) / 2 + dz / len * 0.22, 5.23, (a[1] + b[1]) / 2 - dx / len * 0.22); logo.rotation.y = Math.atan2(dz / len, -dx / len); logo.userData.bp = false; F1.add(logo);
+      logo.position.set((a[0] + b[0]) / 2 + dz / len * 0.22, 5.23, (a[1] + b[1]) / 2 - dx / len * 0.22); logo.rotation.y = Math.atan2(dz / len, -dx / len); logo.userData.bp = false; logo.userData.st = { cat: 'logo', piv: [logo.position.x, 5.23, logo.position.z] }; F1.add(logo);
       S.logo = logo;
     }
     // roof (oak ceiling with linear LED panels) — hidden for the cut-away model
-    const c1 = flat(footprint(false), M.oakC, 4.6); ROOF.add(c1);
+    const c1 = flat(footprint(false), M.oakC, 4.6); c1.userData.st = { cat: 'ceil', piv: [0, 4.6, 0] }; ROOF.add(c1);
     const ledGeo = new T.BoxGeometry(1.25, 0.03, 0.32);
     const leds = [];
     for (let x = -15; x <= 17; x += 3.6) for (let z = -23; z <= 11; z += 3.4) if (inPolyM(x, z, 1.2)) leds.push([x, z]);
@@ -1204,8 +1266,8 @@
     const m4 = new T.Matrix4(), blk = new T.Color(0x000000);
     leds.forEach((p, i) => { m4.makeTranslation(p[0], 4.58, p[1]); ledm.setMatrixAt(i, m4); ledm.setColorAt(i, new T.Color(0x222222)); m4.makeTranslation(p[0], 4.56, p[1]); lhm.setMatrixAt(i, m4); lhm.setColorAt(i, blk); });
     ROOF.add(ledm, lhm);
-    S.leds = { lvl: 2, mesh: ledm, halo: lhm, n: leds.length, th: leds.map(() => 0.1 + rnd() * 0.85) };
-    const roofTop = flat(footprint(false), M.mall, 5.92); ROOF.add(roofTop);
+    S.leds = { lvl: 2, mesh: ledm, halo: lhm, n: leds.length, pts: leds, th: leds.map((p) => dnC(p[0], p[1])) };
+    const roofTop = flat(footprint(false), M.mall, 5.92); roofTop.userData.st = { cat: 'ceil', piv: [0, 5.92, 0] }; ROOF.add(roofTop);
 
     liftUnit(F1);
     // fire extinguisher beside the lift (stainless sleeve)
@@ -1300,9 +1362,9 @@
 
     /* =========================== LEVEL -1 (lower; INFERRED from crew recollection) =========================== */
     FPL = FP['-1'];
-    const sB = slab(footprint(false), 0.25, [M.floorB, M.stone]); sB.receiveShadow = true; FB.add(sB);
+    const sB = slab(footprint(false), 0.25, [M.floorB, M.stone]); sB.receiveShadow = true; sB.userData.st = SLAB(0.25); FB.add(sB);
     walls(FB, M.wallB, glowMat('scallop', 0xfff1e6, 0.38, 0));
-    S.ceilB = flat(footprint(true), M.ceil, 4.58); FB.add(S.ceilB);
+    S.ceilB = flat(footprint(true), M.ceil, 4.58); S.ceilB.userData.st = { cat: 'ceil', piv: [0, 4.58, 0] }; FB.add(S.ceilB);
     facade(FB, M, H, false);
     S.downlightsB = downlights(FB); S.downlightsB.lvl = 0;
     stair(FB, PLAN.stair.a0 - PLAN.stair.turn);
@@ -1399,6 +1461,49 @@
       S.people.forEach((f) => { if (moving.has(f) || !f.parent || !LV.has(f.parent)) return; if (blocked(LV.get(f.parent), f.position.x, f.position.z, 0.2)) { bad++; report.push(['idle', LV.get(f.parent), +f.position.x.toFixed(2), +f.position.z.toFixed(2)]); } });
       S.fpReport = { violations: bad, walkers: S.walkers.length, female: S.femaleStaff.length, idle: S.people.length - moving.size, items: report };
       if (bad) console.warn('footprint self-check: ' + bad + ' figure(s) intersect a fixture', report);
+
+      /* walk-in routes for the construction sequence: one breadth-first flow field per level from its entry
+         (level 0: just inside the INFERRED entrance; levels -1 and 1: beside the stair). The checkout block is open here. */
+      const da = FR[PLAN.doorSeg], db = FR[PLAN.doorSeg + 1], dl_ = Math.hypot(db[0] - da[0], db[1] - da[1]);
+      const ENTRY = { '0': [S.door[0] - (db[1] - da[1]) / dl_ * 1.4, S.door[1] + (db[0] - da[0]) / dl_ * 1.4], '1': [SC[0] - HOLE_R - 1.2, SC[1]], '-1': [SC[0] - HOLE_R - 1.2, SC[1]] };
+      const fields = {};
+      const field = (lv) => fields[lv] || (fields[lv] = (() => {
+        const fr = new Uint8Array(NX * NZ), par = new Int32Array(NX * NZ).fill(-2), q = new Int32Array(NX * NZ);
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) fr[j * NX + i] = blocked(lv, GX0 + (i + 0.5) * CS, GZ0 + (j + 0.5) * CS, 0.4, false) ? 0 : 1;
+        const s = cell(ENTRY[lv]); let h = 0, t = 0; q[t++] = s[1] * NX + s[0]; par[q[0]] = -1;
+        while (h < t) {
+          const c = q[h++], ci = c % NX, cj = (c / NX) | 0;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const i = ci + di, j = cj + dj; if ((!di && !dj) || i < 0 || j < 0 || i >= NX || j >= NZ) continue;
+            const k = j * NX + i; if (par[k] !== -2 || !fr[k] || (di && dj && (!fr[cj * NX + i] || !fr[j * NX + ci]))) continue;
+            par[k] = c; q[t++] = k;
+          }
+        }
+        return par;
+      })());
+      // the last `len` metres of the route entry -> target, as [[x,z]...] ending exactly on the target
+      const walkIn = (lv, tg, len) => {
+        const par = field(lv), c = cell(tg); let k = c[1] * NX + c[0];
+        if (par[k] === -2) {                       // target cell not reachable (inside a footprint margin): nearest reached cell
+          let bd = 1e9; k = -1;
+          for (let dj = -12; dj <= 12; dj++) for (let di = -12; di <= 12; di++) { const i = c[0] + di, j = c[1] + dj; if (i < 0 || j < 0 || i >= NX || j >= NZ || par[j * NX + i] === -2) continue; const d = Math.hypot(di, dj); if (d < bd) { bd = d; k = j * NX + i; } }
+        }
+        const pts = [[tg[0], tg[1]]]; let L = 0;
+        while (k >= 0 && L < len) { const p = centre([k % NX, (k / NX) | 0]), q = pts[pts.length - 1]; L += Math.hypot(p[0] - q[0], p[1] - q[1]); pts.push(p); k = par[k]; }
+        return pts.reverse();
+      };
+      const loopAt = (w, s) => { s = ((s % w.L) + w.L) % w.L; for (const g of w.segs) if (s <= g.s + g.l) { const k = (s - g.s) / g.l; return [g.a.x + (g.b.x - g.a.x) * k, g.a.z + (g.b.z - g.a.z) * k]; } return [w.segs[0].a.x, w.segs[0].a.z]; };
+      S.loopAt = loopAt;
+      const wOf = new Map(S.walkers.map((w) => [w.f, w])), fOf = new Map(S.femaleStaff.map((s) => [s.f, s]));
+      S.crowd = [];
+      S.people.forEach((f) => {
+        const lv = LV.get(f.parent); if (!lv) return;
+        const w = wOf.get(f) || null, fs = fOf.get(f) || null;
+        const tg = w ? loopAt(w, w.off) : fs ? fs.a : [f.position.x, f.position.z];
+        const path = walkIn(lv, tg, 4.5), cum = [0];
+        for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+        S.crowd.push({ f, li: lv === '-1' ? 0 : lv === '0' ? 1 : 2, path, cum, key: Math.min(1, Math.hypot(tg[0] - ENTRY[lv][0], tg[1] - ENTRY[lv][1]) / 34), w, fs, ry: f.rotation.y });
+      });
     }
 
     /* ---------- blueprint line work ---------- */
@@ -1429,9 +1534,7 @@
     // 2D plan: level-0 floor-level segments (store + corridor/units/block at the corridor level), flattened.
     // Drawn line by line from the rear-left corner of the outline (vertex nearest min-x/min-z): outline walls first,
     // then interior fixtures, then the surroundings; each group spreads out from the same corner.
-    const grp = [[], [], []];
-    const ex0 = Math.min(...OUTLINE.map((p) => p[0])), ez0 = Math.min(...OUTLINE.map((p) => p[1]));
-    const CORNER = OUTLINE.reduce((best, p) => (Math.hypot(p[0] - ex0, p[1] - ez0) < Math.hypot(best[0] - ex0, best[1] - ez0) ? p : best), OUTLINE[0]);
+    const grp = [[], [], [], []];
     const dSeg = (px_, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px_ - a[0]) * dx + (pz - a[1]) * dz) / l2)); return Math.hypot(px_ - a[0] - t * dx, pz - a[1] - t * dz); };
     const dOutline = (x, z) => { let d = 1e9; for (let i = 0; i < OUTLINE.length; i++) d = Math.min(d, dSeg(x, z, OUTLINE[i], OUTLINE[(i + 1) % OUTLINE.length])); return d; };
     for (let i = 0; i < e0f.length; i += 6) {
@@ -1444,37 +1547,167 @@
     }
     const arcSeg = (g, r, c, a0, a1, n, dash) => { for (let k = 0; k < n; k++) { const t0 = a0 + (a1 - a0) * k / n, t1 = a0 + (a1 - a0) * (k + (dash ? 0.6 : 1)) / n; grp[g].push([c[0] + r * Math.cos(t0), c[1] + r * Math.sin(t0), c[0] + r * Math.cos(t1), c[1] + r * Math.sin(t1)]); } };
     arcSeg(1, STAIR_R, SC, 0, Math.PI * 2, 36); arcSeg(1, PLAN.stair.col, SC, 0, Math.PI * 2, 12);
-    arcSeg(2, PLAN.ringR, [0, 0], 0, Math.PI * 2, 120, true);
     for (let i = 0; i < FCURVE.length - 1; i += 2) { const a = inward(FCURVE[i], 3), b = inward(FCURVE[i + 1], 3); if (withinRing(a) && withinRing(b)) grp[2].push([a[0], a[1], b[0], b[1]]); }
+    // dimension lines with end ticks (lengths at the INFERRED scale; the engine labels them "inferred scale")
+    {
+      const D = S.dims, lz = D.minZ - 2.6, lx = D.minX - 2.6; D.lineZ = lz; D.lineX = lx;
+      grp[3].push([D.minX, lz, D.maxX, lz], [D.minX, lz - 0.7, D.minX, lz + 0.7], [D.maxX, lz - 0.7, D.maxX, lz + 0.7],
+        [lx, D.minZ, lx, D.maxZ], [lx - 0.7, D.minZ, lx + 0.7, D.minZ], [lx - 0.7, D.maxZ, lx + 0.7, D.maxZ]);
+    }
     const dC = (x, z) => Math.hypot(x - CORNER[0], z - CORNER[1]);
-    const segs = [];
-    grp.forEach((g) => {
+    // weighted strokes (px): walls > fixtures > surroundings; [ax, az, bx, bz, weight px, intensity, delay]
+    const W8 = [[3.2, 1], [1.6, 0.74], [1.1, 0.5], [1.1, 0.62]], psegs = [];
+    grp.forEach((g, gi) => {
       g.forEach((sg) => { if (dC(sg[0], sg[1]) > dC(sg[2], sg[3])) { const t0 = sg[0], t1 = sg[1]; sg[0] = sg[2]; sg[1] = sg[3]; sg[2] = t0; sg[3] = t1; } });   // grow away from the corner
       g.sort((a, b) => dC(a[0], a[1]) - dC(b[0], b[1]));
-      segs.push(...g);
+      g.forEach((sg) => psegs.push([...sg, W8[gi][0], W8[gi][1]]));
     });
-    const pl = [];
-    segs.forEach((s) => pl.push(s[0], 0.03, s[1], s[2], 0.03, s[3]));
-    const planMat = new T.LineBasicMaterial({ color: 0xe8eef2, transparent: true, opacity: 0, depthWrite: false });
-    const PLN = mk(pl, planMat); scene.add(PLN);
-    // engine grows each segment from its start to its end (a sliding window of segments draws at once)
-    S.PLAN = PLN; S.planMat = planMat; S.planSeg = { n: segs.length, o: new Float32Array(pl), w: Math.min(0.08, 60 / segs.length) };
-    // construction edge for the rising build plane: store outline + 50 m ring, glowing warm (engine moves it)
+    /* Ground ribbons: WebGL lines are 1 px, so strokes are quads whose width the engine keeps constant in screen pixels
+       (uMpp = metres per pixel). Each stroke grows from its start once uP passes its delay (window uW). */
+    const GY = -5.3;                                   // drawing ground, just under the level -1 slab: slabs cover the drawing as they rise
+    S.GY = GY;
+    const ribbonMat = (col, w) => new T.ShaderMaterial({
+      uniforms: { uP: { value: 0 }, uW: { value: w }, uMpp: { value: 0.05 }, uOp: { value: 0 }, uC: { value: new T.Color(col) } },
+      vertexShader: `attribute vec3 aE; attribute vec4 aS; attribute float aI; uniform float uP, uW, uMpp; varying float vI;
+        void main() {
+          float k = clamp((uP - aS.w) / uW, 0.0, 1.0), on = step(0.0001, k);
+          vec2 d = aE.xz - position.xz; float l = max(length(d), 1e-4); d /= l;
+          float hw = 0.5 * aS.z * uMpp;
+          vec2 p = position.xz + d * (l * k * aS.x + (aS.x * 2.0 - 1.0) * hw * on) + vec2(-d.y, d.x) * aS.y * hw;
+          vI = aI * on;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, position.y, p.y, 1.0);
+        }`,
+      fragmentShader: 'uniform float uOp; uniform vec3 uC; varying float vI; void main() { if (vI <= 0.0) discard; gl_FragColor = vec4(uC, uOp * vI); }',
+      transparent: true, depthWrite: false, side: T.DoubleSide,
+    });
+    function ribbon(segs, y, mat) {
+      const n = segs.length, P = new Float32Array(n * 12), E = new Float32Array(n * 12), A = new Float32Array(n * 16), I = new Float32Array(n * 4), idx = new Uint32Array(n * 6);
+      segs.forEach((s, i) => {
+        for (let v = 0; v < 4; v++) { const k = i * 4 + v; P.set([s[0], y, s[1]], k * 3); E.set([s[2], y, s[3]], k * 3); A.set([v >> 1, v & 1 ? 1 : -1, s[4], s[6]], k * 4); I[k] = s[5]; }
+        idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6);
+      });
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aE', new T.BufferAttribute(E, 3));
+      g.setAttribute('aS', new T.BufferAttribute(A, 4)); g.setAttribute('aI', new T.BufferAttribute(I, 1)); g.setIndex(new T.BufferAttribute(idx, 1));
+      const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m);
+      return m;
+    }
+    // blueprint: corner-out, line by line (a sliding window of strokes draws at once)
     {
-      const sm_ = new T.LineBasicMaterial({ color: 0xd9bf98, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
-      const op = []; OUTLINE.forEach((p) => op.push(p[0], 0, p[1]));
-      const rp2 = []; for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2; rp2.push(PLAN.ringR * Math.cos(a), 0, PLAN.ringR * Math.sin(a)); }
-      const mkLoop = (arr, mat) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); const l = new T.LineLoop(g, mat); l.frustumCulled = false; return l; };
-      const sc_ = new T.Group(); sc_.add(mkLoop(op, sm_), mkLoop(rp2, new T.LineBasicMaterial({ color: 0xd9bf98, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })));
-      const disc = new T.Mesh(new T.CircleGeometry(PLAN.ringR, 64), new T.MeshBasicMaterial({ color: 0xd9bf98, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); disc.rotation.x = -Math.PI / 2;
-      sc_.add(disc); sc_.visible = false; scene.add(sc_);
-      S.scan = { g: sc_, mats: [sm_, sc_.children[1].material], disc: disc.material };
+      const w = Math.min(0.08, 60 / psegs.length);
+      psegs.forEach((s, i) => s.push((i / psegs.length) * (1 - w)));
+      S.PLAN = ribbon(psegs, GY + 0.02, ribbonMat(0xe8eef2, w));
+    }
+    // setting-out (ILLUSTRATIVE): dashed outline from the corner, then the dashed 50 m ring; stakes at outline corners + the PRP
+    {
+      const segs = [], ci = OUTLINE.indexOf(CORNER), loop = [...OUTLINE.slice(ci), ...OUTLINE.slice(0, ci), CORNER], stakes = [];
+      let per = 0; for (let i = 0; i < loop.length - 1; i++) per += Math.hypot(loop[i + 1][0] - loop[i][0], loop[i + 1][1] - loop[i][1]);
+      let acc = 0;
+      for (let i = 0; i < loop.length - 1; i++) {
+        const a = loop[i], b = loop[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        stakes.push([a[0], a[1], acc / per]);
+        for (let s = 0; s < l; s += 1.5) { const t0 = s / l, t1 = Math.min(l, s + 0.9) / l; segs.push([a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, 2.4, 1, ((acc + s) / per) * 0.5]); }
+        acc += l;
+      }
+      const R = PLAN.ringR;
+      for (let k = 0; k < 160; k++) { const t0 = k / 160 * Math.PI * 2, t1 = (k + 0.55) / 160 * Math.PI * 2; segs.push([R * Math.cos(t0), R * Math.sin(t0), R * Math.cos(t1), R * Math.sin(t1), 1.8, 0.85, 0.42 + 0.5 * k / 160]); }
+      S.setout = ribbon(segs, GY + 0.03, ribbonMat(0xc9ab80, 0.06));
+      // survey stakes: instanced, grown by the setting-out channel as the dashes reach each corner
+      const sg = new T.BoxGeometry(0.16, 1, 0.16); sg.translate(0, 0.5, 0);
+      const pts = stakes.concat([[0, 0, -1]]), im = new T.InstancedMesh(sg, new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }), pts.length);
+      const aB = new Float32Array(pts.length * 4), aP = new Float32Array(pts.length * 3), mm = new T.Matrix4(), c = new T.Color();
+      pts.forEach(([x, z, f], i) => {
+        const prp = f < 0;
+        mm.makeScale(1, prp ? 1.7 : 0.85, 1).setPosition(x, GY, z); im.setMatrixAt(i, mm); im.setColorAt(i, c.setHex(prp ? 0xc9ab80 : 0xd8dde2));
+        aB.set([1, prp ? 0.9 : f * 0.5 + 0.02, 0.08, 1], i * 4); aP.set([x, GY, z], i * 3);
+      });
+      sg.setAttribute('aB', new T.InstancedBufferAttribute(aB, 4)); sg.setAttribute('aP', new T.InstancedBufferAttribute(aP, 3));
+      im.castShadow = true; im.frustumCulled = false; im.visible = false; scene.add(im); S.stakes = im;
+    }
+    // frame (ILLUSTRATIVE): a column grid on the plan's bay lines (Exhibit C shows lines near x 600/810 px, y 250/500 px;
+    // repeated here at the same pitch) + perimeter studs every 1.25 m inside the wall line. Instanced, one level after another.
+    {
+      const cols = [], studs = [], LY = [-5, 0, 5];
+      [180, 390, 600, 810].forEach((x) => [250, 500, 750].forEach((y) => { const p = px([x, y]); if (inPolyM(p[0], p[1], 0.8) && Math.hypot(p[0] - SC[0], p[1] - SC[1]) > HOLE_R + 1) cols.push(p); }));
+      WALLS.forEach(([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.25)); for (let i = 0; i < n; i++) studs.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); });
+      const mk_ = (w, pts, levels, mat) => {
+        const geo = new T.BoxGeometry(w, H, w); geo.translate(0, H / 2, 0);
+        const n = pts.length * levels.length, im = new T.InstancedMesh(geo, mat, n), aB = new Float32Array(n * 4), aP = new Float32Array(n * 3), mm = new T.Matrix4();
+        let i = 0;
+        levels.forEach((li) => pts.forEach((p) => { mm.makeTranslation(p[0], LY[li], p[1]); im.setMatrixAt(i, mm); aB.set([3, li * 0.25 + 0.25 * dnC(p[0], p[1]), 0.25, 0], i * 4); aP.set([p[0], LY[li], p[1]], i * 3); i++; }));
+        geo.setAttribute('aB', new T.InstancedBufferAttribute(aB, 4)); geo.setAttribute('aP', new T.InstancedBufferAttribute(aP, 3));
+        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.visible = false; scene.add(im);
+        return im;
+      };
+      S.columns = [0, 1, 2].map((li) => mk_(0.42, cols, [li], new T.MeshStandardMaterial({ color: 0xaeb4ba, roughness: 0.5, metalness: 0.3, transparent: true })));
+      S.studs = mk_(0.1, studs, [0, 1, 2], new T.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.6, metalness: 0.4 }));
+    }
+    // soft contact shadow on the ground under the building (fades in with the level -1 slab)
+    {
+      const D = S.dims, m = new T.Mesh(new T.PlaneGeometry(D.w + 12, D.d + 12), new T.MeshBasicMaterial({ color: 0x000000, map: aoRectTex(), transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set((D.minX + D.maxX) / 2, GY - 0.02, (D.minZ + D.maxZ) / 2); m.renderOrder = 1; scene.add(m); S.contact = m;
     }
     // blueprint grid
     const gl = [];
-    for (let i = -60; i <= 60; i += 2) { gl.push(i, -0.27, -60, i, -0.27, 60, -60, -0.27, i, 60, -0.27, i); }
+    for (let i = -60; i <= 60; i += 2) { gl.push(i, GY - 0.03, -60, i, GY - 0.03, 60, -60, GY - 0.03, i, 60, GY - 0.03, i); }
     const gridMat = new T.LineBasicMaterial({ color: 0x5d6b75, transparent: true, opacity: 0, depthWrite: false });
     const GRID = mk(gl, gridMat); scene.add(GRID); S.gridMat = gridMat;
+
+    /* ---------- construction sequence: stage tags ----------
+       Every mesh of a level / surroundings group gets a stage spec: channel (S.bld.u, set by the engine from P.build),
+       delay d and window w inside that channel, mode (0 rise in y, 1 grow in xyz, 2 clad: revealed per 1.2 m tile in
+       the fragment shader) and a pivot. Stagger keys run from the rear-left corner (dnC), or from the PRP outside. */
+    const CH = { so: 1, slab: 2, frame: 3, envB: 4, fitB: 5, env: 6, fit: 7, out: 8 };
+    S.CH = CH;
+    function spec(cat, li, p, ord) {
+      const env = li ? CH.env : CH.envB, fit = li ? CH.fit : CH.fitB;
+      const W = (a, b) => (li === 0 ? [a, b] : li === 1 ? [a * 0.9, b * 0.9] : [a * 0.9 + 0.1, b * 0.9 + 0.1]);   // level 1 trails level 0
+      let ch, a, b, sp = 0.5, mode = 1;
+      switch (cat) {
+        case 'slab': ch = CH.slab; a = li * 0.3; b = a + 0.4; sp = 0; mode = 0; break;
+        case 'frame': ch = CH.frame; a = li * 0.25; b = a + 0.5; mode = 0; break;
+        case 'stair': ch = CH.frame; a = li * 0.25 + 0.2; b = a + 0.3; sp = 0.7; break;
+        case 'wall': [a, b] = W(0, 0.55); return { ch: env, d: a, w: b - a, mode: 2, piv: [H, 0, 0] };
+        case 'ceil': [a, b] = W(0, 0.3); return { ch: fit, d: a, w: b - a, mode: 2, piv: [0, p[1], 0] };
+        case 'court': return { ch: CH.out, d: 0.05, w: 0.7, mode: 2, piv: [0, p[1], 1] };
+        case 'wallx': ch = env; [a, b] = W(0.3, 0.6); sp = 0.3; break;
+        case 'pane': ch = env; [a, b] = W(0.45, 0.85); sp = 0.6; break;
+        case 'rail': ch = env; [a, b] = W(0.55, 0.85); break;
+        case 'fascia': ch = env; [a, b] = W(0.78, 0.95); mode = 0; break;
+        case 'logo': ch = env; [a, b] = W(0.9, 1); sp = 0; break;
+        case 'dl': ch = fit; [a, b] = W(0.05, 0.35); break;
+        case 'out': ch = CH.out; a = 0.1; b = 1; sp = 0.55; mode = 0; if (ord === undefined) ord = Math.min(1, Math.hypot(p[0], p[2]) / PLAN.ringR); break;
+        case 'prp': ch = CH.out; a = 0; b = 0.2; sp = 0; break;
+        default: ch = fit; [a, b] = W(0.3, 0.75);                  // fixtures: racks, tables, counters, mannequins, signs
+      }
+      const k = ord === undefined ? dnC(p[0], p[2]) : ord;
+      return { ch, d: a + (b - a) * sp * k, w: (b - a) * (1 - sp), mode, piv: p };
+    }
+    S.spec = spec;
+    root.updateMatrixWorld(true);
+    {
+      const LI = new Map([[FB, 0], [F0, 1], [F1, 2], [OB, 0], [O0, 1], [O1, 2]]), ppl = new Set(S.people), bb = new T.Box3();
+      LI.forEach((li, G) => G.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh) return;
+        let p = o, st = null;
+        while (p && p !== G) { if (ppl.has(p)) return; if (!st && p.userData.st) st = p.userData.st; p = p.parent; }
+        st = st || {};
+        let piv = st.piv;
+        if (!piv) { bb.setFromObject(o); piv = [(bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2]; }
+        o.userData.bs = spec(st.cat || (G.parent === OUT ? 'out' : 'fix'), li, piv, st.ord);
+      }));
+      // instanced: downlights / LED panels per instance, garments with their rack
+      const inst = (im, specs) => {
+        const aB = new Float32Array(specs.length * 4), aP = new Float32Array(specs.length * 3);
+        specs.forEach((s, i) => { aB.set([s.ch, s.d, s.w, s.mode], i * 4); aP.set(s.piv, i * 3); });
+        im.geometry.setAttribute('aB', new T.InstancedBufferAttribute(aB, 4)); im.geometry.setAttribute('aP', new T.InstancedBufferAttribute(aP, 3));
+      };
+      [[S.downlightsB, 0, 4.565], [S.downlights, 1, 4.565], [S.leds, 2, 4.58]].forEach(([d, li, y]) => {
+        const specs = d.pts.map((p) => spec('dl', li, [p[0], y, p[1]]));
+        [d.mesh, d.halo, d.trim].forEach((im) => im && inst(im, specs));
+      });
+      [[gsB, 0], [gs0, 1], [gs1, 2]].forEach(([gs, li]) => inst(gs.mesh, gs.list.map((g) => spec('fix', li, [g.px, 0, g.pz]))));
+    }
 
     /* ---------- merge static meshes per material (draw-call budget) ---------- */
     function mergeStatic(group) {
@@ -1490,11 +1723,14 @@
       let saved = 0;
       buckets.forEach((list) => {
         if (list.length < 2) return;
-        const pos = [], nor = [], uv = [];
+        const pos = [], nor = [], uv = [], sB = [], sP = [];
         list.forEach((o) => {
           const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
           pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array);
           uv.push(g.attributes.uv ? g.attributes.uv.array : new Float32Array(g.attributes.position.count * 2));
+          const n = g.attributes.position.count, s = o.userData.bs, b4 = new Float32Array(n * 4), p3 = new Float32Array(n * 3);   // stage spec per vertex
+          if (s) for (let i = 0; i < n; i++) { b4.set([s.ch, s.d, s.w, s.mode], i * 4); p3.set(s.piv, i * 3); }
+          sB.push(b4); sP.push(p3);
           g.dispose();
         });
         const cat = (arrs) => { let n = 0; arrs.forEach((a) => (n += a.length)); const out = new Float32Array(n); let k = 0; arrs.forEach((a) => { out.set(a, k); k += a.length; }); return out; };
@@ -1502,6 +1738,7 @@
         mg.setAttribute('position', new T.BufferAttribute(cat(pos), 3));
         mg.setAttribute('normal', new T.BufferAttribute(cat(nor), 3));
         mg.setAttribute('uv', new T.BufferAttribute(cat(uv), 2));
+        mg.setAttribute('aB', new T.BufferAttribute(cat(sB), 4)); mg.setAttribute('aP', new T.BufferAttribute(cat(sP), 3));
         const mm = new T.Mesh(mg, list[0].material);
         mm.castShadow = list[0].castShadow; mm.receiveShadow = list[0].receiveShadow; mm.userData.bp = false;
         list.forEach((o) => o.parent.remove(o));
@@ -1524,9 +1761,29 @@
       by.forEach((list, par) => { const im = new T.InstancedMesh(bg, bm, list.length); im.userData.bp = false; im.frustumCulled = false; im.renderOrder = 1; par.add(im); S.blobs.push({ im, list }); });
       const bm4 = new T.Matrix4(), bp = new T.Vector3(), bs = new T.Vector3(), bq = new T.Quaternion();
       S.updateBlobs = () => S.blobs.forEach(({ im, list }) => {
-        list.forEach((f, i) => { const v = f.visible && f.parent.visible ? 1 : 0; bm4.compose(bp.set(f.position.x, 0.006, f.position.z), bq, bs.set(v, v, v)); im.setMatrixAt(i, bm4); });
+        list.forEach((f, i) => { const v = f.visible && f.parent.visible ? f.scale.x : 0; bm4.compose(bp.set(f.position.x, 0.006, f.position.z), bq, bs.set(v, v, v)); im.setMatrixAt(i, bm4); });
         im.instanceMatrix.needsUpdate = true;
       });
+    }
+
+    /* ---------- stage specs onto meshes the merge left alone (pivot -> object space), then patch their materials ---------- */
+    root.updateMatrixWorld(true);
+    {
+      const v = new T.Vector3();
+      [FB, F0, F1, OB, O0, O1].forEach((G) => G.traverse((o) => {
+        const s = o.userData.bs; if (!o.isMesh || o.isInstancedMesh || !s || o.geometry.attributes.aB) return;
+        const g = (o.geometry = o.geometry.clone()), n = g.attributes.position.count, b4 = new Float32Array(n * 4), p3 = new Float32Array(n * 3);
+        const lp = s.mode === 2 ? [s.piv[0], o.worldToLocal(v.set(0, s.piv[1], 0)).y, s.piv[2]] : o.worldToLocal(v.set(...s.piv)).toArray();
+        for (let i = 0; i < n; i++) { b4.set([s.ch, s.d, s.w, s.mode], i * 4); p3.set(lp, i * 3); }
+        g.setAttribute('aB', new T.BufferAttribute(b4, 4)); g.setAttribute('aP', new T.BufferAttribute(p3, 3));
+      }));
+      const mats = new Set([M.screenOn, M.screenOff]);
+      scene.traverse((o) => {
+        if (!o.isMesh || !o.geometry.attributes.aB) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
+        if (o.castShadow) o.customDepthMaterial = S.bldDepth;
+      });
+      mats.forEach((m) => { m.onBeforeCompile = bldPatch; m.needsUpdate = true; });
     }
 
     /* ---------- lighting ---------- */

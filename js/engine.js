@@ -38,7 +38,6 @@
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.physicallyCorrectLights = true;      // candela / lux units; intensities are tuned for this (store.js mkSpot, S.lights)
   renderer.toneMappingExposure = 1.0;
-  renderer.localClippingEnabled = true;          // rising build plane (P.clip)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
 
@@ -59,8 +58,11 @@
   const curLook = new T.Vector3(0, 0, -10);
   camera.lookAt(curLook);
 
-  /* ---------- states (cascade) ---------- */
-  const DEF = { clip: 0, plan: 0, planOp: 0, grid: 0, extrude: 0, wire: 0, solid: 0, lights: 0, roof: 0, open: 3, queue: 12, spread: 0, tidy: 0, focusOn: 0, lb: 0, kn: 5 };
+  /* ---------- states (cascade) ----------
+     build: ONE monotonic construction scalar, 0..8. Every stage is a window of it (see apply), so a back-step or a jump
+     can never pass through an out-of-order state: 0-1 blueprint, 1-2 setting-out, 2-3 slabs, 3-4 frame,
+     4-5 level -1 envelope + fit-out, 5-6 envelope 0/1, 6-7 fit-out 0/1 + people, 7-8 surroundings. */
+  const DEF = { build: 0, grid: 0, wire: 0, solid: 0, lights: 0, roof: 0, open: 3, queue: 12, spread: 0, tidy: 0, focusOn: 0, lb: 0, kn: 5 };
   const STATES = []; const CAMS = [];
   let prevSt = { ...DEF, focus: [0, 0, 0] }, prevCam = cues[0].cam;
   cues.forEach((c) => { prevSt = { ...prevSt, ...(c.st || {}) }; STATES.push(prevSt); prevCam = c.cam || prevCam; CAMS.push(prevCam); });
@@ -74,17 +76,23 @@
   let focusT0 = 0;
 
   /* ---------- pre-compile shaders (avoid hitches) ---------- */
-  // build plane: solids show below it, the blueprint wireframe above it (heights set in apply())
-  const planeS = new T.Plane(new T.Vector3(0, -1, 0), 99), planeW = new T.Plane(new T.Vector3(0, 1, 0), 99);
-  S.allMats.forEach((m) => { m.clippingPlanes = [planeS]; m.clipShadows = true; });
-  S.wireMat.clippingPlanes = [planeW];
   S.solidGroups.forEach((g) => (g.visible = true));
   S.ROOF.visible = true;
+  [S.PLAN, S.setout, S.stakes, S.studs, ...S.columns].forEach((o) => (o.visible = true));
   renderer.compile(scene, camera);
   bootBar.style.width = '100%';
 
   /* ---------- apply state to scene ---------- */
-  let lastPlan = -1, lastShadow = '', lastSolid = -1, lastTidy = -1, lastOpen = -1, lastQueue = -1;
+  let lastShadow = '', lastSolid = -1, lastTidy = -1, lastOpen = -1, lastQueue = -1;
+  const CH = S.CH, U = S.bld.u.value;
+  const win = (v, a, b) => clamp((v - a) / (b - a));
+  const lvW = (li, a, b) => (li === 0 ? [a, b] : li === 1 ? [a * 0.9, b * 0.9] : [a * 0.9 + 0.1, b * 0.9 + 0.1]);   // as STORE.spec
+  const fitOf = (li) => U[li ? CH.fit : CH.fitB];
+  const lvWin = (li, a, b) => { const w = lvW(li, a, b); return win(fitOf(li), w[0], w[1]); };
+  // backdrop arc: blueprint deep blue-black -> neutral studio -> the deck's store black
+  const BG = [new T.Color(0x07111c), new T.Color(0x16181b), new T.Color(0x060606)], bgC = new T.Color();
+  const hemiCool = new T.Color(0xdde6f2), hemiWarm = S.lights.hemi.color.clone();
+  let insK = 0;
   const OPEN_ORDER = [3, 4, 2, 5, 1, 6, 0, 7];
   const cOn = new T.Color(0xffffff), cBlack = new T.Color(0x000000), cOff = new T.Color(0x1d1d1d), cDim = new T.Color(0x9a9a9a);
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), s4 = new T.Vector3(1, 1, 1), p4 = new T.Vector3();
@@ -103,59 +111,53 @@
     }
   }
   function apply(now) {
-    // 2D plan
-    // each segment grows from its start to its end; a sliding window of segments draws at once, spreading from the corner
-    if (P.plan !== lastPlan) {
-      lastPlan = P.plan;
-      const ps = S.planSeg, arr = S.PLAN.geometry.attributes.position.array, o = ps.o, w = ps.w;
-      for (let i = 0; i < ps.n; i++) {
-        const t = clamp((P.plan - (i / ps.n) * (1 - w)) / w), b = i * 6;
-        arr[b + 3] = o[b] + (o[b + 3] - o[b]) * t; arr[b + 4] = o[b + 1]; arr[b + 5] = o[b + 2] + (o[b + 5] - o[b + 2]) * t;
-      }
-      S.PLAN.geometry.attributes.position.needsUpdate = true;
-    }
-    S.PLAN.geometry.setDrawRange(0, P.plan > 0 ? S.planSeg.n * 2 : 0);
-    S.planMat.opacity = P.planOp; S.PLAN.visible = P.planOp > 0.002 && P.plan > 0;
-    // build plane height (m): level -1 floor is y = -5, level 1 roof ~ 10.6
-    const built = P.clip >= 0.9995, bh = built ? 99 : -5.4 + 16.4 * P.clip;
-    planeS.constant = bh; planeW.constant = built ? 99 : -bh;
-    S.ceilB.visible = S.downlightsB.mesh.visible = S.downlightsB.halo.visible = S.downlightsB.trim.visible = bh > 0.2;      // open-topped lower level while cut away
-    const sv = !built && P.clip > 0.002;
-    S.scan.g.visible = sv; S.scan.g.position.y = bh;
-    const sa = sv ? Math.min(1, P.clip / 0.04) * (1 - smooth(0.9, 0.9995, P.clip)) : 0;
-    S.scan.mats[0].opacity = 0.95 * sa; S.scan.mats[1].opacity = 0.35 * sa; S.scan.disc.opacity = 0.05 * sa;
-    const lf = (y0) => (built ? 1 : smooth(y0, y0 + 5.6, bh)), LV = [lf(-5), lf(0), lf(5)];   // lights come up level by level with the build
+    // construction channels (shader uniform array, see STORE.bld): every stage is a window of P.build
+    const B = P.build;
+    U[CH.so] = clamp(B - 1); U[CH.slab] = clamp(B - 2); U[CH.frame] = clamp(B - 3);
+    U[CH.envB] = clamp((B - 4) / 0.45); U[CH.fitB] = clamp((B - 4.35) / 0.65);
+    U[CH.env] = clamp(B - 5); U[CH.fit] = clamp(B - 6); U[CH.out] = clamp(B - 7);
+    // blueprint + setting-out: ground ribbons held at a constant screen width (metres per CSS pixel at the look point)
+    const mpp = 2 * camera.position.distanceTo(curLook) * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
+    const pu = S.PLAN.material.uniforms, su = S.setout.material.uniforms;
+    pu.uP.value = clamp(B); pu.uMpp.value = mpp; pu.uOp.value = (B > 0.0005 ? 1 : 0) * (1 - smooth(2.05, 2.6, B)); S.PLAN.visible = pu.uOp.value > 0.002;
+    su.uP.value = U[CH.so]; su.uMpp.value = mpp; su.uOp.value = (B > 1.0005 ? 1 : 0) * (1 - smooth(2.3, 2.9, B)); S.setout.visible = su.uOp.value > 0.002;
+    S.stakes.visible = B > 1.0005 && U[CH.envB] < 0.6;                         // stakes end up inside the level -1 walls
+    S.contact.material.opacity = 0.85 * ease(clamp(U[CH.slab] / 0.4)); S.contact.visible = S.contact.material.opacity > 0.002;
+    S.columns.forEach((c, li) => { const op = 1 - smooth(0, 0.12, fitOf(li)); c.material.opacity = op; c.visible = U[CH.frame] > 0 && op > 0.002; });   // grid is a construction diagram: it clears for the fit-out
+    S.studs.visible = U[CH.frame] > 0 && !(U[CH.envB] >= 0.6 && U[CH.env] >= 0.6);   // hidden once clad
+    const LV = [0, 1, 2].map((li) => lvWin(li, 0.15, 0.5));                    // store lights per level, inside its fit-out
     S.gridMat.opacity = P.grid * 0.32;
-    // extrusion (level -1 rises first, then level 0, then level 1 stacks)
-    const eB = Math.max(0.001, ease(clamp(P.extrude * 3))), e0 = Math.max(0.001, ease(clamp(P.extrude * 3 - 1))), e1 = Math.max(0.001, ease(clamp(P.extrude * 3 - 2)));
-    S.WFB.scale.y = eB; S.WF0.scale.y = e0; S.WF1.scale.y = e1;
-    S.WF0.visible = P.extrude > 0.33; S.WF1.visible = P.extrude > 0.66;
-    S.FB.scale.y = eB; S.F0.scale.y = e0; S.F1.scale.y = e1;
-    S.OL['-1'].scale.y = eB; S.OL['0'].scale.y = e0; S.OL['1'].scale.y = e1;
-    S.ringMat.opacity = 0.65 * P.solid * smooth(14, 30, camera.position.y);
+    S.ringMat.opacity = 0.65 * P.solid * smooth(14, 30, camera.position.y) * U[CH.out];
     S.wireMat.opacity = P.wire * 0.8; S.WIRE.visible = P.wire > 0.002;
     setSolid(P.solid);
     S.ROOF.visible = P.roof > 0.5;
-    // lights
-    const L = P.lights, Ls = S.lights;
-    Ls.hemi.intensity = Ls.hemi.userData.base * (0.3 + 0.7 * L);
-    Ls.key.intensity = Ls.key.userData.base * (0.1 + 0.9 * L);
-    // spots 0-2 level 0, 3-5 level 1, 6-7 level -1; each follows its own level's build progress
+    // lights: unlit blueprint -> soft studio daylight (slabs to envelope) -> the store's own lighting
+    const L = P.lights, Ls = S.lights, studio = smooth(1.6, 2.6, B), store = smooth(6.2, 7.0, B);
+    const amb = Math.max(L, 0.85 * studio * (1 - store));
+    Ls.hemi.intensity = Ls.hemi.userData.base * (0.3 + 0.7 * amb);
+    Ls.hemi.color.copy(hemiCool).lerp(hemiWarm, Math.max(store, 1 - studio));
+    Ls.key.intensity = Ls.key.userData.base * (0.1 + 0.9 * amb);
+    // spots 0-2 level 0, 3-5 level 1, 6-7 level -1; each follows its own level's fit-out
     Ls.spots.forEach((p, i) => (p.intensity = p.userData.base * L * (i < 3 ? LV[1] : i < 6 ? LV[2] : LV[0])));
     Ls.pOut.intensity = Ls.pOut.userData.base * (0.25 + 0.75 * L) * (0.3 + 0.7 * LV[1]);
-    renderer.toneMappingExposure = 0.92 + 0.08 * L;
+    renderer.toneMappingExposure = 0.92 + 0.08 * amb;
     S.rimU.value = 0.1 * L;
-    // subtle interior haze: shorter fog and a level-tinted colour when the camera is inside the store (falls off toward the far corners)
-    const ins = 1 - smooth(8, 20, camera.position.y), warm = smooth(4.2, 6.5, camera.position.y) * (1 - smooth(11, 14, camera.position.y));
-    scene.fog.near = 95 + (16 - 95) * ins; scene.fog.far = 230 + (95 - 230) * ins;
-    scene.fog.color.setRGB(0.024 + 0.02 * ins + 0.015 * warm * ins, 0.024 + 0.02 * ins + 0.005 * warm * ins, 0.024 + 0.022 * ins - 0.01 * warm * ins);
+    bgC.copy(BG[0]).lerp(BG[1], studio).lerp(BG[2], store); scene.background.copy(bgC);
+    // subtle interior haze: shorter fog and a level-tinted colour when the camera is inside the store (falls off toward the far corners).
+    // Below level 0 and outside the outline (the level -1 beat) the camera is outdoors.
+    const cp = camera.position, D = cp.distanceTo(curLook);
+    insK += ((S.inPoly(cp.x, cp.z) ? 1 : smooth(-1.5, 0.5, cp.y)) - insK) * 0.08;
+    const ins = (1 - smooth(8, 20, cp.y)) * insK, warm = smooth(4.2, 6.5, cp.y) * (1 - smooth(11, 14, cp.y));
+    const fN = 95 + Math.max(0, D - 80), fF = 230 + Math.max(0, D - 80);         // long-lens plan view: fog moves out with the camera
+    scene.fog.near = fN + (16 - fN) * ins; scene.fog.far = fF + (95 - fF) * ins;
+    scene.fog.color.setRGB(bgC.r + 0.02 * ins + 0.015 * warm * ins, bgC.g + 0.02 * ins + 0.005 * warm * ins, bgC.b + 0.022 * ins - 0.01 * warm * ins);
     S.glow.forEach((g) => (g.m.opacity = g.k * L * LV[g.lvl] * P.solid));
     S.emis.forEach((e) => (e.m.emissiveIntensity = e.k * L * LV[e.lvl]));
     [S.downlightsB, S.downlights, S.leds].forEach((d, k) => {
       const Ld = L * LV[k], Lq = Math.round(Ld * 200) / 200;
       if (Lq === d.lastL) return;
       d.lastL = Lq;
-      for (let i = 0; i < d.n; i++) { const on = Ld > d.th[i]; d.mesh.setColorAt(i, on ? cOn : cOff); d.halo.setColorAt(i, on ? cOn : cBlack); }
+      for (let i = 0; i < d.n; i++) { const on = Ld > 0.999 || Ld > d.th[i] * 0.97; d.mesh.setColorAt(i, on ? cOn : cOff); d.halo.setColorAt(i, on ? cOn : cBlack); }   // th = distance from the corner: a sweep
       d.mesh.instanceColor.needsUpdate = true; d.halo.instanceColor.needsUpdate = true;
     });
     // shadow window: only the level in view casts, so one level never throws shadows onto another
@@ -217,30 +219,62 @@
   }
 
   /* ---------- walkers ---------- */
+  const turn = (f, target, k) => { let d = target - f.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); f.rotation.y += d * k; };
+  function loopPose(w, s, f) {                       // position + heading on a walker's closed loop at arc length s
+    s = ((s % w.L) + w.L) % w.L;
+    let seg = w.segs[0];
+    for (const g of w.segs) if (s >= g.s && s < g.s + g.l) { seg = g; break; }
+    f.position.lerpVectors(seg.a, seg.b, (s - seg.s) / seg.l);
+    turn(f, Math.atan2(seg.b.x - seg.a.x, seg.b.z - seg.a.z), 0.12);
+  }
+  function pathPose(c, d, f) {                       // position + heading at distance d along a walk-in route
+    let i = 1; while (i < c.cum.length - 1 && c.cum[i] < d) i++;
+    const a = c.path[i - 1], b = c.path[i] || a, l = c.cum[i] - c.cum[i - 1], t = l > 0 ? clamp((d - c.cum[i - 1]) / l) : 1;
+    f.position.x = a[0] + (b[0] - a[0]) * t; f.position.z = a[1] + (b[1] - a[1]) * t;
+    if (l > 0) turn(f, Math.atan2(b[0] - a[0], b[1] - a[1]), 0.2);
+  }
+  /* People walk in once their level is fitted out (the last 40% of its fit-out window), staggered by distance from the
+     entry, scaling in over their first steps. Walkers' loop clocks are anchored when their walk-in ends, and frozen into
+     an arc when they walk back out, so neither direction teleports. */
   function updateWalkers(now) {
-    for (const w of S.walkers) {
-      const s = (now * w.speed + w.off) % w.L;
-      let seg = w.segs[0];
-      for (const g of w.segs) if (s >= g.s && s < g.s + g.l) { seg = g; break; }
-      const k = (s - seg.s) / seg.l;
-      w.f.position.lerpVectors(seg.a, seg.b, k);
-      const target = Math.atan2(seg.b.x - seg.a.x, seg.b.z - seg.a.z);
-      let d = target - w.f.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
-      w.f.rotation.y += d * 0.12;
-      S.pose(w.f, s * 4.6, Math.min(1, 0.25 + w.speed), now);
-    }
     // standing people: subtle idle (weight shift, small turns)
-    for (const f of S.idlePeople) {
-      if (f.visible && f.parent && f.parent.visible) S.pose(f, 0, 0, now);
+    for (const f of S.idlePeople) if (f.visible && f.scale.x > 0 && f.parent && f.parent.visible) S.pose(f, 0, 0, now);
+    const G = [lvWin(0, 0.6, 1), lvWin(1, 0.6, 1), lvWin(2, 0.6, 1)];
+    for (const c of S.crowd) {
+      const f = c.f, w = c.w, k = clamp((G[c.li] - c.key * 0.4) / 0.6), tail = c.cum[c.cum.length - 1];
+      if (k <= 0) { f.scale.setScalar(0); if (w) { w.arc = 0; w.t0 = null; } continue; }
+      f.scale.setScalar(smooth(0, 0.12, k));
+      if (w && k >= 1) {
+        if (w.t0 == null) w.t0 = now - (w.arc || 0) / w.speed;
+        const s = w.off + (now - w.t0) * w.speed;
+        loopPose(w, s, f); S.pose(f, s * 4.6, Math.min(1, 0.25 + w.speed), now);
+        continue;
+      }
+      if (k >= 1) { if (!c.fs) turn(f, c.ry, 0.15); continue; }       // arrived: idle / female staff positions come from apply()
+      if (w && w.t0 != null) { w.arc = ((now - w.t0) * w.speed) % w.L; w.t0 = null; }
+      const d = k * (tail + (w ? w.arc || 0 : 0));
+      if (d <= tail) pathPose(c, d, f); else loopPose(w, w.off + d - tail, f);
+      S.pose(f, d * 4.6, 1, now);
     }
     S.updateBlobs();
   }
 
   /* ---------- camera director ---------- */
-  let move = null, arriveAt = 0, curCam = CAMS[0];
+  /* Rig mode (cam.rig = { l: look-at, fov, tilt, az (deg), r: half-height of the framed subject in metres }).
+     The camera sits at distance r / tan(fov/2) from l, so interpolating fov while r is held is a dolly-zoom; a tilt
+     just under 90 deg with a long lens (fov ~8) gives a near-orthographic plan. Rig-to-rig moves interpolate these
+     parameters instead of positions; the hold-orbit is folded into the rig so the next move starts where the camera is. */
+  const D2R = Math.PI / 180;
+  const rigPose = (r, pos, look) => {
+    look.set(r.l[0], r.l[1], r.l[2]);
+    const t = r.tilt * D2R, a = r.az * D2R, d = r.r / Math.tan(r.fov * D2R / 2);
+    pos.set(look.x + Math.sin(a) * Math.cos(t) * d, look.y + Math.sin(t) * d, look.z + Math.cos(a) * Math.cos(t) * d);
+  };
+  let move = null, arriveAt = 0, curCam = CAMS[0], rigCur = null;
   function startMove(c, durOverride) {
-    const from = { pos: camera.position.clone(), look: curLook.clone(), fov: camera.fov };
-    const to = { pos: V(c.p), look: V(c.l), fov: c.fov || 42 };
+    const from = { pos: camera.position.clone(), look: curLook.clone(), fov: camera.fov, rig: c.rig && rigCur ? { ...rigCur, l: rigCur.l.slice() } : null };
+    const to = c.rig ? { pos: new T.Vector3(), look: new T.Vector3(), fov: c.rig.fov, rig: c.rig } : { pos: V(c.p), look: V(c.l), fov: c.fov || 42 };
+    if (c.rig) rigPose(c.rig, to.pos, to.look);
     const dist = from.pos.distanceTo(to.pos);
     const dur = durOverride !== undefined ? durOverride : c.d !== undefined ? c.d : clamp(2.2 + dist * 0.045, 2.4, 6);
     let curve = null;
@@ -255,21 +289,26 @@
     if (!move) return;
     const k = clamp((now - move.t0) / move.dur);
     const e = move.curve ? easeS(k) : ease(k);
-    if (move.curve) {
+    const s = Math.max(0, now - arriveAt), c = curCam;
+    if (move.to.rig && (move.from.rig || k >= 1)) {
+      const A = move.from.rig || move.to.rig, Z = move.to.rig, mix = (a, b) => a + (b - a) * e;
+      const r = { l: [mix(A.l[0], Z.l[0]), mix(A.l[1], Z.l[1]), mix(A.l[2], Z.l[2])], fov: mix(A.fov, Z.fov), tilt: mix(A.tilt, Z.tilt), az: mix(A.az, Z.az) + (c.orbit ? s * c.orbit / D2R : 0), r: mix(A.r, Z.r) };
+      rigPose(r, base, baseLook); camera.fov = r.fov; rigCur = r;
+    } else if (move.curve) {
+      rigCur = null;
       move.curve.getPoint(e, base);
       move.curve.getPoint(Math.min(e + 0.06, 1), tmpA);
       tmpA.sub(base).normalize().multiplyScalar(6).add(base);
       const lk = smooth(0.55, 1, k);
       baseLook.copy(move.from.look).lerp(tmpA, smooth(0, 0.25, k)).lerp(move.to.look, lk);
     } else {
+      rigCur = null;
       base.lerpVectors(move.from.pos, move.to.pos, e);
       baseLook.lerpVectors(move.from.look, move.to.look, e);
     }
-    camera.fov = move.from.fov + (move.to.fov - move.from.fov) * e;
-    // hold behaviour: push-in / orbit / micro-sway (continuous from arrival)
-    const s = Math.max(0, now - arriveAt);
-    const c = curCam;
-    if (c.orbit) {
+    if (!rigCur) camera.fov = move.from.fov + (move.to.fov - move.from.fov) * e;
+    // hold behaviour: push-in / orbit / micro-sway (continuous from arrival); rig mode orbits through its azimuth
+    if (c.orbit && !rigCur) {
       const a = s * c.orbit;
       tmpB.copy(base).sub(baseLook);
       tmpB.applyAxisAngle(new T.Vector3(0, 1, 0), a);
@@ -284,6 +323,8 @@
     camera.position.copy(base);
     curLook.copy(baseLook);
     camera.lookAt(curLook);
+    const D = base.distanceTo(baseLook);                 // long-lens plan: pull the clip planes out with the camera (depth precision)
+    camera.near = D > 90 ? D * 0.05 : 0.05; camera.far = Math.max(600, D * 2 + 200);
     camera.updateProjectionMatrix();
   }
 
@@ -304,7 +345,7 @@
     for (const k in tw) {
       const t = tw[k]; const x = clamp((now - t.t0) / t.dur);
       if (now < t.t0) continue;
-      P[k] = t.from + (t.to - t.from) * (k === 'plan' ? x : easeS(x));
+      P[k] = t.from + (t.to - t.from) * (k === 'build' ? x : easeS(x));   // build is linear: each element eases itself
       if (x >= 1) { P[k] = t.to; delete tw[k]; }
     }
   }
@@ -371,8 +412,8 @@
   function buildLabels(list) {
     labelsEl.innerHTML = ''; labels = [];
     (list || []).forEach((l, i) => {
-      const el = document.createElement('div'); el.className = 'blabel'; el.textContent = l.t; labelsEl.appendChild(el);
-      labels.push({ el, p: V(l.p) });
+      const el = document.createElement('div'); el.className = 'blabel' + (l.dim ? ' dim' : ''); el.textContent = l.t; labelsEl.appendChild(el);
+      labels.push({ el, p: V(l.p), dim: l.dim });
       later(() => el.classList.add('on'), 1800 + i * 350);
     });
   }
@@ -411,7 +452,7 @@
       pv.copy(tmpB.copy(l.p).applyMatrix4(S.WF0.matrixWorld)).project(camera);
       if (pv.z > 1 || pv.z < -1 || Math.abs(pv.x) > 1.3 || Math.abs(pv.y) > 1.3) { l.el.style.visibility = 'hidden'; return; }
       const w = l.el.offsetWidth, h = l.el.offsetHeight, sx = (pv.x * 0.5 + 0.5) * W, sy = (-pv.y * 0.5 + 0.5) * H;
-      let x = sx + 8; if (x + w > W - M) x = sx - 8 - w;
+      let x = l.dim ? sx - w / 2 : sx + 8; if (!l.dim && x + w > W - M) x = sx - 8 - w;   // dimension strings sit centred on their line
       x = Math.max(M, Math.min(W - M - w, x));
       L.push({ l, w, h, x, y: Math.max(M, Math.min(H - M - h, sy - h / 2)) });
     });
