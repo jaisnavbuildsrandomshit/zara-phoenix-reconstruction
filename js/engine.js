@@ -106,10 +106,9 @@
   cues.forEach((c) => { prevSt = { ...prevSt, ...(c.st || {}) }; STATES.push(prevSt); prevCam = c.cam || prevCam; CAMS.push(prevCam); });
 
   const P = { ...DEF };
-  let titlePlan = 0;
   // panel-aware framing: shift the rendered frame so the look-at subject sits in the free part of the screen
   const vo = { cur: 0, t: 0 }, VO = 0.16;
-  const panelShift = (pos) => (/^p-(left|wide-l|top-l)$/.test(pos || '') ? -VO : /^p-(right|wide-r)$/.test(pos || '') ? VO : 0);   // fraction of width; - moves the subject right
+  const panelShift = (pos) => (/^p-(left|wide-l|xwide-l|top-l)$/.test(pos || '') ? -VO : /^p-(right|wide-r|xwide-r)$/.test(pos || '') ? VO : 0);   // fraction of width; - moves the subject right
   const tw = {};
   const focusCur = new T.Vector3(), focusFrom = new T.Vector3(), focusTo = new T.Vector3();
   let focusT0 = 0;
@@ -158,10 +157,9 @@
     // blueprint + setting-out: ground ribbons held at a constant screen width (metres per CSS pixel at the look point)
     const mpp = 2 * camera.position.distanceTo(curLook) * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
     const pu = S.PLAN.material.uniforms, su = S.setout.material.uniforms;
-    const titlePreview = titlePlan * (1 - smooth(0.08, 0.42, P.solid));
-    pu.uP.value = Math.max(clamp(B), titlePreview);
+    pu.uP.value = clamp(B);
     pu.uMpp.value = mpp;
-    pu.uOp.value = Math.max(0.19 * titlePreview, smooth(0, 0.1, B) * (1 - smooth(2.05, 2.6, B)));
+    pu.uOp.value = smooth(0, 0.1, B) * (1 - smooth(2.05, 2.6, B));
     S.PLAN.visible = pu.uOp.value > 0.002;
     su.uP.value = U[CH.so]; su.uMpp.value = mpp; su.uOp.value = (B > 1.0005 ? 1 : 0) * (1 - smooth(2.3, 2.9, B)); S.setout.visible = su.uOp.value > 0.002;
     S.stakes.visible = B > 1.0005 && U[CH.envB] < 0.6;                         // stakes end up inside the level -1 walls
@@ -413,23 +411,34 @@
   const stage = $('#stage'), pinsEl = $('#pins'), labelsEl = $('#labels'), card = $('#card');
   const photoMatch = $('#photo-match'), matchImage = photoMatch.querySelector('img'), matchCaption = photoMatch.querySelector('figcaption');
   const noteEl = $('#note'), srcEl = $('#src'), notesBody = $('#notes-body');
-  const footer = noteEl.parentElement;
+  const footer = noteEl.parentElement, lbTop = $('#lb-top');
+  // panels sit in the band between the top HUD row and the top of the footer note (measured, so a long note never
+  // runs under a panel); the gap scales with the viewport like the rest of the type
+  // (layout height, not the animated position, so a letterbox change mid-move cannot squeeze the band)
   function fitFooter() {
-    stage.style.setProperty('--footer-space', `${Math.max(155, footer.offsetHeight + 80)}px`);
+    stage.style.setProperty('--footer-h', `${footer.offsetHeight}px`);
     stage.querySelectorAll('.panel.in').forEach(fitPanel);
   }
+  const panelRO = new ResizeObserver((es) => es.forEach((e) => fitPanel(e.target)));   // band changed (letterbox, footer): refit
   const prog = $('#progress');
+  // one segment per slide (cue ch 1..10 -> segment 0..9); the title starter (ch 0) has none. The caption on the
+  // current segment is the slide's own title (STORY.chapters is built from the card titles);
+  // segments in the right half hang their caption leftwards so it never runs off screen
   chapters.forEach((name, ci) => {
-    const seg = document.createElement('div'); seg.className = 'seg'; seg.innerHTML = `<b></b><span>${ci === 0 ? '' : String(ci).padStart(2, '0') + ' '}${name}</span>`;
+    const seg = document.createElement('div'); seg.className = 'seg'; seg.innerHTML = `<b></b><span>${name}</span>`;
+    if (ci >= chapters.length / 2) seg.dataset.side = 'r';
     prog.appendChild(seg);
   });
   let pins = [], labels = [], timers = [];
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); };
   const SCR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/·—';
 
-  function scramble(el) {
-    const final = el.textContent; const start = performance.now(); const dur = 700;
+  function scramble(el, finalText) {
+    // decode towards a known final string; a newer scramble on the same element cancels this one
+    const final = finalText || el.textContent, start = performance.now(), dur = 700, token = (el._scr = (el._scr || 0) + 1);
+    if (motion.matches) { el.textContent = final; return; }
     function f(t) {
+      if (el._scr !== token) return;
       const k = clamp((t - start) / dur), n = Math.floor(final.length * k);
       el.textContent = final.slice(0, n) + final.slice(n).replace(/[^\s]/g, () => SCR[(Math.random() * SCR.length) | 0]);
       if (k < 1) requestAnimationFrame(f); else el.textContent = final;
@@ -437,11 +446,13 @@
     requestAnimationFrame(f);
   }
   function countUp(el) {
-    const to = +el.dataset.count, fmt = el.dataset.fmt, start = performance.now(), dur = 1500;
+    const to = +el.dataset.count, fmt = el.dataset.fmt, dec = +(el.dataset.dec || 0), start = performance.now(), dur = 900;
+    const out = (v) => (dec ? v.toFixed(dec) : fmt === 'in' ? Math.round(v).toLocaleString('en-IN') : String(Math.round(v)));
+    if (motion.matches) { el.textContent = out(to); return; }
     function f(t) {
-      const k = clamp((t - start) / dur), v = Math.round(to * (1 - Math.pow(1 - k, 3)));
-      el.textContent = fmt === 'in' ? v.toLocaleString('en-IN') : String(v);
-      if (k < 1) requestAnimationFrame(f);
+      const k = clamp((t - start) / dur);
+      el.textContent = out(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(f); else el.textContent = out(to);
     }
     requestAnimationFrame(f);
   }
@@ -455,26 +466,32 @@
   }
   function revealPanel(el) {
     el.classList.add('in');
-    el.querySelectorAll('.r').forEach((r, i) => (r.style.transitionDelay = `${0.08 + i * 0.09}s`));
-    el.querySelectorAll('.zara span').forEach((r, i) => (r.style.transitionDelay = `${0.2 + i * 0.22}s`));
+    // rows follow the panel wipe in a fast, even cascade: the last row starts by 0.4 s and has settled by 1.0 s,
+    // however many rows the panel has (row transitions are 0.5 s opacity / 0.6 s rise)
+    const rows = el.querySelectorAll('.r'), step = Math.min(0.06, 0.3 / Math.max(1, rows.length - 1));
+    // title frames: the first line, then the wordmark resolves, then the credits arrive one by one
+    const title = el.classList.contains('p-title');
+    rows.forEach((r, i) => (r.style.transitionDelay = `${(title ? (i ? 1.25 + i * 0.2 : 0.1) : 0.1 + i * step).toFixed(3)}s`));
+    el.querySelectorAll('.zara span').forEach((r, i) => (r.style.transitionDelay = `${0.25 + i * 0.14}s`));
     el.querySelectorAll('.kick').forEach((k) => later(() => scramble(k), 120));
-    el.querySelectorAll('[data-count]').forEach((c) => later(() => countUp(c), 500));
-    el.querySelectorAll('[data-w]').forEach((b, i) => later(() => (b.style.width = b.dataset.w + '%'), 650 + i * 160));
-    el.querySelectorAll('.dots').forEach((d, j) => d.querySelectorAll('i').forEach((x, i) => later(() => x.classList.add('on'), 700 + j * 500 + i * 55)));
+    el.querySelectorAll('[data-count]').forEach((c, i) => later(() => countUp(c), 280 + i * 70));
+    el.querySelectorAll('[data-w]').forEach((b, i) => later(() => (b.style.width = b.dataset.w + '%'), 300 + i * 90));
+    el.querySelectorAll('.dots').forEach((d, j) => d.querySelectorAll('i').forEach((x, i) => later(() => x.classList.add('on'), 380 + j * 260 + i * 22)));
   }
   function buildPins(list) {
     pinsEl.innerHTML = ''; pins = [];
     (list || []).forEach((p) => {
       const el = document.createElement('div'); el.className = 'pin' + (p.warm ? ' warm' : '');
       const dx = p.dx || 0, dy = p.dy || 0, hasLbl = p.k || p.v;
-      el.innerHTML = `<div class="dot"></div>` + (hasLbl ? `<svg width="1" height="1"><line x1="0" y1="0" x2="${dx}" y2="${dy}"/></svg><div class="pl" style="left:${dx}px;top:${dy}px;transform:translate(${dx < 0 ? '-100%' : '0'},-50%)">${p.k ? `<div class="k">${p.k}</div>` : ''}<div class="v">${p.v}</div></div>` : '');
+      // label position is solved every frame in layoutPins (authored dx/dy is the first choice)
+      el.innerHTML = `<div class="dot"></div>` + (hasLbl ? `<svg width="1" height="1"><line x1="0" y1="0" x2="${dx}" y2="${dy}"/></svg><div class="pl">${p.k ? `<div class="k">${p.k}</div>` : ''}<div class="v">${p.v}</div></div>` : '');
       pinsEl.appendChild(el);
-      pins.push({ el, def: p });
+      pins.push({ el, def: p, pl: el.querySelector('.pl'), line: el.querySelector('line'), sx: 0, sy: 0 });
     });
   }
   function buildLabels(list) {
     labelsEl.innerHTML = ''; labels = [];
-    (list || []).forEach((l, i) => {
+    (list || []).filter((l) => l.t).forEach((l, i) => {        // a label with no text keeps its slot in the story but is not drawn
       const el = document.createElement('div'); el.className = 'blabel' + (l.dim ? ' dim' : ''); el.textContent = l.t; labelsEl.appendChild(el);
       labels.push({ el, p: V(l.p), dim: l.dim });
       later(() => el.classList.add('on'), 1800 + i * 350);
@@ -492,24 +509,83 @@
   }
   function projectAll() {
     const W = innerWidth, H = innerHeight;
-    const place = (el, w) => {
+    const place = (p, w) => {
+      const el = p.el;
       pv.copy(w).project(camera);
-      if (pv.z > 1 || pv.z < -1 || Math.abs(pv.x) > 1.3 || Math.abs(pv.y) > 1.3) { el.style.visibility = 'hidden'; return; }
+      if (pv.z > 1 || pv.z < -1 || Math.abs(pv.x) > 1.3 || Math.abs(pv.y) > 1.3) { el.style.visibility = 'hidden'; p.off = true; return; }
+      p.off = false; p.sx = (pv.x * 0.5 + 0.5) * W; p.sy = (-pv.y * 0.5 + 0.5) * H;
       el.style.visibility = 'visible';
-      el.style.transform = `translate(${((pv.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-pv.y * 0.5 + 0.5) * H).toFixed(1)}px)`;
+      el.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px)`;
     };
-    pins.forEach((p) => place(p.el, pinWorld(p.def, tmpA)));
-    layoutLabels(W, H);
+    pins.forEach((p) => place(p, pinWorld(p.def, tmpA)));
+    const obs = overlayObstacles();
+    layoutPins(W, H, obs);
+    layoutLabels(W, H, obs);
+  }
+  /* everything a pin or a 3D label must keep clear of: the open panel, the HUD text blocks, the photo match.
+     Rects are padded so callouts never touch the text they avoid. */
+  const hudObs = ['.hud-tl', '.hud-tr', '.hud-bl', '.disclosure', '#progress'].map((s) => $(s));
+  function overlayObstacles() {
+    const o = [];
+    const add = (el, pad, panel) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || +getComputedStyle(el).opacity < 0.05) return;
+      o.push({ x: r.left - pad, y: r.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad, panel });
+    };
+    add(stage.querySelector('.panel.in .box'), 10, true);
+    if (!$('#hud').classList.contains('hidden')) hudObs.forEach((el) => add(el, 6, true));
+    if (photoMatch.classList.contains('on')) add(photoMatch, 8, true);
+    return o;
+  }
+  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  /* pins: the authored dx/dy is the first choice; if that callout would leave the safe area or cover the panel, the HUD,
+     another callout or another pin's dot, the mirrored / pushed-out alternatives are tried and the cheapest wins.
+     A small hysteresis keeps the choice stable while the camera drifts, and offsets are eased so a flip glides.
+     A pin whose anchor sits under the panel or the HUD fades out instead of pointing into text. */
+  function layoutPins(W, H, obs) {
+    if (!pins.length) return;
+    const lbH = lbTop.getBoundingClientRect().height, u = Math.min(W / 100, H / 56.25), M = Math.max(10, u * 1.1);
+    const L = M, R = W - M, T = lbH + u * 4.6, B = H - lbH - M;       // callouts start below the top HUD row, like the panels
+    const dots = pins.filter((p) => !p.off).map((p) => ({ x: p.sx - 10, y: p.sy - 10, w: 20, h: 20, p }));
+    const placed = [];
+    pins.forEach((p) => {
+      if (p.off) return;
+      const under = p.sx < L || p.sx > R || p.sy < T || p.sy > B || obs.some((b) => p.sx > b.x && p.sx < b.x + b.w && p.sy > b.y && p.sy < b.y + b.h);
+      p.el.classList.toggle('occl', under);
+      if (under || !p.pl) return;
+      const w = p.pl.offsetWidth, h = p.pl.offsetHeight;
+      const dx0 = p.def.dx || 60, dy0 = p.def.dy || -70;
+      const cands = [[dx0, dy0], [-dx0, dy0], [dx0, -dy0], [-dx0, -dy0], [dx0 * 1.9, dy0], [-dx0 * 1.9, dy0], [dx0, dy0 * 1.7], [-dx0, dy0 * 1.7], [dx0, -dy0 * 1.7], [-dx0, -dy0 * 1.7]];
+      let best = null;
+      cands.forEach(([dx, dy], k) => {
+        const r = { x: p.sx + (dx < 0 ? dx - w : dx), y: p.sy + dy - h / 2, w, h };
+        let cost = k * 3;
+        cost += 500 * (Math.max(0, L - r.x) + Math.max(0, r.x + w - R) + Math.max(0, T - r.y) + Math.max(0, r.y + h - B));
+        for (const b of obs) cost += 6 * overlap(r, b);
+        for (const b of placed) cost += 6 * overlap(r, b);
+        for (const d of dots) if (d.p !== p) cost += 6 * overlap(r, d);
+        if (k === p.choice) cost -= 240;
+        if (!best || cost < best.cost) best = { cost, r, k };
+      });
+      const r = best.r;
+      r.x = Math.min(Math.max(r.x, L), R - w); r.y = Math.min(Math.max(r.y, T), B - h);      // last resort: clamp into the safe area
+      p.choice = best.k; placed.push(r);
+      const tx = r.x - p.sx, ty = r.y - p.sy;
+      if (p.ox === undefined || !p.el.classList.contains('on')) { p.ox = tx; p.oy = ty; } else { p.ox += (tx - p.ox) * 0.3; p.oy += (ty - p.oy) * 0.3; }
+      p.pl.style.left = p.ox.toFixed(1) + 'px'; p.pl.style.top = p.oy.toFixed(1) + 'px';
+      const ex = p.ox + w / 2 < 0 ? p.ox + w : p.ox, ey = p.oy + h / 2;                    // leader meets the near side, mid-height
+      p.line.setAttribute('x2', ex.toFixed(1)); p.line.setAttribute('y2', ey.toFixed(1));
+    });
   }
   /* labels: anchor right of the point (flip left near the edge), clamp to viewport, then push clear of
-     panel / pins / other labels. Offsets are lerped so nothing jitters. */
-  function layoutLabels(W, H) {
+     panel / HUD / pins / other labels. Offsets are lerped so nothing jitters. */
+  function layoutLabels(W, H, hudAndPanel) {
+    const lbH = lbTop.getBoundingClientRect().height;
     const M = 12, hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-    const obs = [];
-    const add = (el) => { const r = el.getBoundingClientRect(); if (r.width) obs.push({ x: r.left, y: r.top, w: r.width, h: r.height, panel: false }); };
-    const box = stage.querySelector('.panel.in .box');
-    if (box) { const r = box.getBoundingClientRect(); obs.push({ x: r.left, y: r.top, w: r.width, h: r.height, panel: true }); }
-    pinsEl.querySelectorAll('.pin.on .dot, .pin.on .pl').forEach(add);
+    const obs = hudAndPanel.slice();
+    const add = (el) => { const r = el.getBoundingClientRect(); if (r.width) obs.push({ x: r.left - 4, y: r.top - 4, w: r.width + 8, h: r.height + 8, panel: false }); };
+    pinsEl.querySelectorAll('.pin.on:not(.occl) .dot, .pin.on:not(.occl) .pl').forEach(add);
     const L = [];
     labels.forEach((l) => {
       pv.copy(tmpB.copy(l.p).applyMatrix4(S.WF0.matrixWorld)).project(camera);
@@ -517,7 +593,7 @@
       const w = l.el.offsetWidth, h = l.el.offsetHeight, sx = (pv.x * 0.5 + 0.5) * W, sy = (-pv.y * 0.5 + 0.5) * H;
       let x = l.dim ? sx - w / 2 : sx + 8; if (!l.dim && x + w > W - M) x = sx - 8 - w;   // dimension strings sit centred on their line
       x = Math.max(M, Math.min(W - M - w, x));
-      L.push({ l, w, h, x, y: Math.max(M, Math.min(H - M - h, sy - h / 2)) });
+      L.push({ l, w, h, x, y: Math.max(lbH + M, Math.min(H - lbH - M - h, sy - h / 2)) });
     });
     L.sort((a, b) => a.y - b.y);
     const placed = [];
@@ -529,20 +605,20 @@
         if (!c) { ok = true; break; }
         if (c.panel) {                                          // smallest move out of the panel that stays on screen
           const cand = [[c.x - M / 2 - r.w, r.y], [c.x + c.w + M / 2, r.y], [r.x, c.y - M / 2 - r.h], [r.x, c.y + c.h + M / 2]]
-            .filter(([x, y]) => x >= M && y >= M && x + r.w <= W - M && y + r.h <= H - M)
+            .filter(([x, y]) => x >= M && y >= lbH + M && x + r.w <= W - M && y + r.h <= H - lbH - M)
             .sort((a, b) => Math.abs(a[0] - r.x) + Math.abs(a[1] - r.y) - Math.abs(b[0] - r.x) - Math.abs(b[1] - r.y));
           if (!cand.length) break;
           r.x = cand[0][0]; r.y = cand[0][1];
         } else {
           const down = c.y + c.h - r.y + 6, up = r.y + r.h - c.y + 6;   // overlap + 6px
-          r.y += (r.y + r.h + down <= H - M) ? down : -up;
-          if (r.y < M || r.y + r.h > H - M) break;
+          r.y += (r.y + r.h + down <= H - lbH - M) ? down : -up;
+          if (r.y < lbH + M || r.y + r.h > H - lbH - M) break;
         }
       }
       if (!ok) { o.l.el.style.visibility = 'hidden'; return; }
       placed.push({ x: r.x, y: r.y, w: r.w, h: r.h });
       const tx = r.x - o.x, ty = r.y - o.y, l = o.l;
-      if (l.ox === undefined) { l.ox = tx; l.oy = ty; } else { l.ox += (tx - l.ox) * 0.2; l.oy += (ty - l.oy) * 0.2; }
+      if (l.ox === undefined || !l.el.classList.contains('on')) { l.ox = tx; l.oy = ty; } else { l.ox += (tx - l.ox) * 0.3; l.oy += (ty - l.oy) * 0.3; }
       l.el.style.visibility = 'visible';
       l.el.style.transform = `translate(${(o.x + l.ox).toFixed(1)}px,${(o.y + l.oy).toFixed(1)}px)`;
     });
@@ -554,9 +630,8 @@
     if (i < 0 || i >= cues.length || i === cur) return;
     const dirFwd = i > cur, adjacent = Math.abs(i - cur) === 1;
     cur = i;
-    document.body.classList.toggle('b-title', i === 0);
-    if (i === 0) $('#keys').style.opacity = 0;
     const c = cues[i];
+    document.body.classList.toggle('b-title', !!(c.panel && c.panel.pos === 'p-title'));   // opening and closing title frames: pure black, no HUD
     timers.forEach(clearTimeout); timers = [];
     photoMatch.classList.remove('on');
     if (c.photoMatch && !motion.matches) {
@@ -575,23 +650,27 @@
     const moveMs = move.dur * 1000;
     // panels
     stage.querySelectorAll('.panel').forEach((p) => { p.classList.add('out'); p.classList.remove('in'); p.style.transition = 'opacity .2s'; p.style.opacity = 0; setTimeout(() => p.remove(), 260); });   // leaving panels (e.g. the title's big ZARA) vanish fast, so no ghost lingers over the 3D view
-    card.classList.remove('on');
+    card.classList.remove('on', 'exit'); document.body.classList.remove('carding');
     const useCard = c.card && dirFwd && adjacent && !motion.matches;
-    if (useCard || (i === 2 && adjacent && dirFwd && !motion.matches)) POST.hit();
+    if (useCard) POST.hit();
     if (useCard) {
-      card.querySelector('.card-file').textContent = c.card.file;
+      // shutter in from the left, the slide numeral ticks over from the previous slide, then the card wipes off to the right
+      const fm = /^(\w+) (\d+) \/ (\d+)$/.exec(c.card.file), fileEl = card.querySelector('.card-file');
+      if (fm) { const n = +fm[2], pad = (v) => String(v).padStart(2, '0'); fileEl.innerHTML = `${fm[1]} <span class="tick"><span class="tk"><i>${pad(Math.max(0, n - 1))}</i><i>${pad(n)}</i></span></span> / ${fm[3]}`; }
+      else fileEl.textContent = c.card.file;
       card.querySelector('.card-kicker').textContent = c.card.kicker;
       card.querySelector('.card-title').textContent = c.card.title;
       card.querySelector('.card-sub').textContent = c.card.sub;
-      later(() => card.classList.add('on'), 60);
-      later(() => card.classList.remove('on'), 2050);
+      later(() => { card.classList.add('on'); document.body.classList.add('carding'); }, 60);
+      later(() => { card.classList.add('exit'); card.classList.remove('on'); document.body.classList.remove('carding'); }, 2050);
+      later(() => card.classList.remove('exit'), 2700);
     }
     const pd = motion.matches ? 300 : c.panel?.delay ?? (useCard ? 2200 : Math.min(moveMs * 0.45 + 180, 2000));
     vo.t = useCard ? 0 : c.panel ? panelShift(c.panel.pos) : 0;
     if (c.panel) {
       if (useCard) later(() => (vo.t = panelShift(c.panel.pos)), pd);
       later(() => {
-        const el = document.createElement('div'); el.className = 'panel ' + c.panel.pos; el.innerHTML = c.panel.html; stage.appendChild(el); fitPanel(el);
+        const el = document.createElement('div'); el.className = 'panel ' + c.panel.pos; el.innerHTML = c.panel.html; stage.appendChild(el); fitPanel(el); panelRO.observe(el);
         el.getBoundingClientRect(); setTimeout(() => revealPanel(el), 40);
       }, (dirFwd && adjacent) ? pd : 300);
     }
@@ -599,20 +678,24 @@
     const pinDelay = Math.max(moveMs * 0.9, (dirFwd && adjacent) ? pd + 500 : 600);
     pins.forEach((p, k) => later(() => p.el.classList.add('on'), pinDelay + k * 300));
     buildLabels(c.labels);
-    // footer
-    noteEl.style.opacity = 0; srcEl.style.opacity = 0;
-    later(() => {
-      noteEl.textContent = c.note || '';
-      srcEl.textContent = c.src || '';
-      fitFooter();
-      noteEl.style.opacity = 1;
-      srcEl.style.opacity = 1;
-    }, 600);
+    // footer: the old note goes at once (so the panel band is measured against the new one), the new one fades up
+    for (const e of [noteEl, srcEl]) { e.style.transition = 'none'; e.style.opacity = 0; }
+    noteEl.textContent = c.note || ''; srcEl.textContent = c.src || '';
+    noteEl.getBoundingClientRect();
+    for (const e of [noteEl, srcEl]) e.style.transition = '';
+    fitFooter();
+    later(() => { fitFooter(); noteEl.style.opacity = 1; srcEl.style.opacity = 1; }, 600);
     notesBody.innerHTML = (c.notes || '<p>—</p>') + (c.note ? `<p><b>On-screen note:</b> ${c.note}</p>` : '');
-    $('#cueno').textContent = `${String(i + 1).padStart(2, '0')} / ${String(cues.length).padStart(2, '0')}`;
-    [...prog.children].forEach((s, ci) => { s.className = 'seg' + (ci < c.ch ? ' done' : ci === c.ch ? ' cur' : ''); const chCues = cues.filter((x) => x.ch === ci), pos = chCues.indexOf(c); s.querySelector('b').style.width = ci === c.ch ? ((pos + 1) / chCues.length) * 100 + '%' : ''; });
-    $('#keys').style.opacity = i === 0 ? 1 : 0;
+    $('#cueno').textContent = c.ch ? `SLIDE ${String(c.ch).padStart(2, '0')} / ${String(chapters.length).padStart(2, '0')}` : 'TITLE';
+    const seg = c.ch - 1;                                    // the title starter (ch 0) lights no segment
+    [...prog.children].forEach((s, ci) => { s.className = 'seg' + (ci < seg ? ' done' : ci === seg ? ' cur' : ''); s.querySelector('b').style.width = ci === seg ? '100%' : ''; });
+    if (c.ch !== lastCh) {                                   // new slide: the rail sweeps warm and its caption decodes
+      const s = prog.children[seg];
+      if (s && !motion.matches) { s.classList.add('sweep'); scramble(s.querySelector('span'), chapters[seg]); }
+      lastCh = c.ch;
+    }
   }
+  let lastCh = -1;
 
   /* ---------- film grain ---------- */
   const grain = $('#fx-grain'), gctx = grain.getContext('2d');
@@ -763,7 +846,6 @@
     if (dt > 0 && dt < 3000) { STATS.n++; if (dt > 34) STATS.slow++; if (dt > STATS.max) STATS.max = dt; STATS.sum += dt; }
     if (dt > 0 && dt < 250) { ema = ema * 0.94 + dt * 0.06; slowFor = ema > 24 ? slowFor + dt : 0; }
     if (slowFor > 1500 && DPR > 1) { DPR = Math.max(1, DPR - 0.25); renderer.setPixelRatio(DPR); POST.resize(); slowFor = 0; }
-    titlePlan += ((cues[cur]?.panel?.pos === 'p-title' ? 1 : 0) - titlePlan) * (1 - Math.exp(-Math.min(dt, 100) / 360));
     updateTweens(now);
     apply(now);
     S.camPos.copy(camera.position);
@@ -781,7 +863,7 @@
   }
   // expose for testing / debugging
   window.BRIEF = { jump(i) { go(i); const now = clock.getElapsedTime(); move.t0 = now - move.dur - 0.01; arriveAt = now; for (const k in tw) tw[k].t0 = now - tw[k].dur - 1; }, stats: () => { const s = { ...STATS, avg: STATS.sum / STATS.n, calls: renderer.info.render.calls }; Object.assign(STATS, { n: 0, slow: 0, max: 0, sum: 0 }); return s; }, get fps() { return 1000 / ema; }, renderer, go, get cur() { return cur; }, P, camera, cues, vo };
-  go(0);
   frame();
-  setTimeout(() => { $('#boot').classList.add('gone'); $('#black').style.opacity = '0'; setTimeout(() => ($('#boot').style.display = 'none'), 1400); }, 400);
+  // the title sequence starts once the boot card has faded, so the wordmark resolves in front of the audience
+  setTimeout(() => { $('#boot').classList.add('gone'); $('#black').style.opacity = '0'; setTimeout(() => { if (cur < 0) go(0); }, motion.matches ? 0 : 650); setTimeout(() => ($('#boot').style.display = 'none'), 1400); }, 400);
 })();

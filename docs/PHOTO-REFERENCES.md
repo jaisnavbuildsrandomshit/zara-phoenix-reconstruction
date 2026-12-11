@@ -19,6 +19,18 @@ Result: the search found few usable references. Web search found no YouTube walk
 
 Excluded from this list: Commons "First Level", "Lower Ground Level" and "Forever 21" photos of the mall. They are clearly this mall but nothing in them shows they are beside the Zara frontage, so they are not used.
 
+### Presentation crops
+
+The projected deck uses three cropped derivatives of the group's own visit photographs. The originals are untouched in `evidence/` and remain the evidence of record.
+
+| Derivate | From | Crop | Why |
+|---|---|---|---|
+| `evidence/exhibit-a-directory.jpg` | `image-4-1.jpg` | Department list only (182×330); the two numerals beside "WOMAN" are outside the frame | The presentation does not discuss store levels, so the level numerals are omitted from the projected image. No lettering is altered. |
+| `evidence/exhibit-c-plan.jpg` | `image-5-1.jpg` | Bottom 228 px removed (750×772) | Removes the sheet's floor designation printed at the foot; the plan, EXIT and "YOU ARE HERE" are unchanged. |
+| `evidence/exhibit-e-reader.jpg` | `image-6-1.jpg` | Centre 300×300 | The self-checkout screen **and** the card reader are both legible; the full frame crops the reader out at projection size. |
+
+Full-frame originals: `image-4-1.jpg`, `image-5-1.jpg`, `image-6-1.jpg`.
+
 ## 2. What the references establish
 
 Frontage (R1)

@@ -1,44 +1,50 @@
 OPERATION THREAD — ZARA, Phoenix Marketcity, Kurla
-A cinematic 3D briefing built from the group's "Zara POM Project Deck".
+A cinematic 3D presentation: one title screen, then TEN slides that match the
+ten-slide presentation script (docs/PRESENTER-SCRIPT.md and the matching .docx).
 
 OPEN
   Double-click index.html (Chrome or Edge recommended). Press F for fullscreen.
   Keep this whole folder together (lib/, js/, css/, evidence/, fonts/).
   Fully offline: the display fonts are bundled in fonts/ (SIL Open Font License).
-  If double-clicking index.html shows a blank page, serve the folder: py -3 -m http.server 8765 --bind 127.0.0.1, then open http://127.0.0.1:8765/
+  If double-clicking index.html shows a blank page, serve the folder:
+  py -3 -m http.server 8765 --bind 127.0.0.1, then open http://127.0.0.1:8765/
 
-CONTROLS (a presentation clicker also works)
-  → / Space / PageDown / click    next beat
-  ← / PageUp / right-click         previous beat
-  1–9, 0                           jump to File 01–10
-  Home / End                       first / last beat
-  N                                presenter notes (on-screen, for rehearsal)
-  M                                cinematic music + sound effects on/off (off by default)
-  B or .                           blackout (pause the room)
-  H                                hide the HUD
-  F                                fullscreen
+RUNNING ORDER (one press per slide)
+  The deck opens on the black ZARA title screen.
+  Press → ONCE before speaking: Slide 1 appears (the 3D model assembles behind it).
+  After that, press → once at each switch cue in the script:
+  nine presses take you from Slide 1 to Slide 10.
+  Slide 10 stays on screen for the Q&A. Pressing → on Slide 10 does nothing.
 
-STRUCTURE (39 beats, about 15–20 minutes)
-  Prologue     title → blueprint draws from the rear-left corner → three levels (−1, 0, 1)
-               → level −1 lit cut-away → store builds from the ground up (level by level,
-               lights and people come in) → evidence protocol → "Within 50 metres"
-               (surroundings, radius from a provisional reference point)
-  File 01      The Target        corporate overview
-  File 02      The Terrain       8 environment forces
-  File 03      The Edge          SWOT, Five Forces, generic strategy, ESG
-  File 04      The Crew          organising and controlling (Exhibits A, B)
-  File 05      The Atmosphere    culture, ethics and CSR (Exhibits C, D)
-  File 06      The Tech          change and innovation, managing diversity (Exhibits E, F)
-  File 07      The Recon Board   store snapshot
-  File 08      The Price         India vs Singapore assortment and pricing
-  File 09      The Network       formats and local adaptation
-  File 10      The Play          three recommendations, animated in the store
-  Debrief      x-ray model with key findings → evidence ledger → title → sources
+   1  Brand and growth                              Speaker 1   0:00
+   2  External environment                          Speaker 1   1:00
+   3  Strategy and ESG                              Speaker 2   2:00
+   4  Organising                                    Speaker 2   3:05
+   5  Controlling                                   Speaker 3   4:00
+   6  Culture and CSR                               Speaker 3   5:00
+   7  Innovation, diversity and global assortment   Speaker 4   6:00
+   8  Assortment and price comparison               Speaker 4   7:00
+   9  Store format and comparison conclusion        Speaker 5   8:00
+  10  Management recommendations                    Speaker 5   9:00   (hold for Q&A at 10:00)
+  Times are rehearsal targets, not measured runtimes.
+
+CONTROLS (a presentation clicker also works: it sends PageDown / PageUp)
+  → / Space / PageDown / Enter / ↓   next slide
+  ← / PageUp / ↑ / Backspace         previous slide
+  1–9, 0                             jump to Slide 1–10
+  Home                               title screen
+  End                                Slide 10
+  N                                  presenter notes: the spoken lines for this slide (rehearsal)
+  B or .                             blackout (pause the room); press again to return
+  H                                  hide the HUD
+  F                                  fullscreen
 
 TIPS
-  Each beat's camera move takes 3–7 s; wait for the text before advancing.
-  Pressing → during a move simply starts the next move from where the camera is.
+  Each slide opens with its title card (about 2 s), then its panel. A slide's camera move
+  is decoration only: everything on the slide is visible without another press.
+  Pressing → during a move simply starts the next slide from where the camera is.
   If a laptop struggles, the page lowers its render resolution automatically.
-  The store is a PHOTO-INFORMED RECONSTRUCTION, not an architectural plan or verified 1:1
-  replica (said on screen too). See docs/EVIDENCE-LEDGER.md for what is verified,
-  inferred, unknown or in conflict.
+  The store is a PHOTO-INFORMED RECONSTRUCTION, not an architectural plan or verified
+  1:1 replica (said on screen too). See docs/EVIDENCE-LEDGER.md for what is verified,
+  inferred, unknown or in conflict, and docs/PHOTO-REFERENCES.md for the evidence
+  crops used on screen.
