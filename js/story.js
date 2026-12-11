@@ -54,7 +54,6 @@
           <div class="loc r">PHOENIX MARKETCITY · KURLA · MUMBAI</div>
           <div class="coord r">FIELD VISIT 01 NOV 2026 · 16:50–17:30</div>
           <div class="obj r">Operation Thread — how does Zara’s fast-fashion model work in a real store?</div>
-          <div class="crew r">MADE BY JAISNAV MOHAPATRA</div>
           <div class="go r">PRESS → FOR SLIDE 1</div></div>`,
       },
       notes: '<p><b>Title screen.</b> Press → once for Slide 1 before speaking. After that, one press per slide: nine presses take you from Slide 1 to Slide 10. Stay on Slide 10 for the Q&amp;A.</p><p>Controls: → / Space / PageDown / clicker = next · ← / PageUp = back · 1–9, 0 = Slide 1–10 · Home = title · End = Slide 10 · B = blackout · N = these notes · H = hide HUD · F = fullscreen.</p>',
