@@ -13,6 +13,9 @@
   let FPL = null;                                   // footprint list of the level being built (see S.FP)
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // separate stream for detail added in the Dec 2026 fidelity pass, so it never reshuffles racks, colours or people
+  let dseed = 911;
+  const drnd = () => ((dseed = (dseed * 16807) % 2147483647) / 2147483647);
   /* ---------------- PLAN: traced footprint + site parameters ----------------
      Everything geometric that comes from docs/reference/evac-plan-zoom-1000x1075.png
      lives here, in plan-image pixels. Model metres: x = (px - ox) * K, z = (py - oz) * K.
@@ -136,13 +139,22 @@
       g.fillStyle = `rgba(${v},${v - 4},${v - 9},${0.18 + rnd() * 0.4})`;
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     }
+    // faint cloudy veining so large tiles do not read as flat colour in close shots
+    for (let i = 0; i < 5; i++) { g.strokeStyle = `rgba(160,156,150,${0.04 + drnd() * 0.05})`; g.lineWidth = 6 + drnd() * 10; g.beginPath(); g.moveTo(drnd() * w, 0); g.bezierCurveTo(drnd() * w, h * .3, drnd() * w, h * .7, drnd() * w, h); g.stroke(); }
+    // one 1.2 m texture = two 1.2 x 0.6 m tiles (Exhibit B shows rectangular large-format tiles; size ILLUSTRATIVE)
     g.strokeStyle = 'rgba(150,145,138,.55)'; g.lineWidth = 2.5; g.strokeRect(1, 1, w - 2, h - 2);
+    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
   }, [1 / 1.2, 1 / 1.2]);
+  // brushed stainless: fine horizontal streaks (self-checkout units, Exhibits E/F)
+  const brushedTex = () => canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#c4c6c8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { const v = (170 + drnd() * 70) | 0; g.fillStyle = `rgba(${v},${v + 1},${v + 3},${0.12 + drnd() * 0.25})`; g.fillRect(drnd() * w - 40, drnd() * h, 30 + drnd() * 160, 1); }
+  }, [1, 1]);
 
   const oak = (rx, ry, wall) => canvasTex(512, 512, (g, w, h) => {
     for (let p = 0; p < 4; p++) {
       const x0 = p * 128;
-      g.fillStyle = `hsl(31,${38 + rnd() * 8}%,${53 + rnd() * 6}%)`;
+      g.fillStyle = `hsl(33,${36 + rnd() * 8}%,${57 + rnd() * 6}%)`;          // pale honey oak (Exhibits E/F)
       g.fillRect(x0, 0, 128, h);
       for (let i = 0; i < 70; i++) {
         const x = x0 + rnd() * 128;
@@ -196,6 +208,8 @@
       gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(0,0,0,${0.08 + rnd() * 0.12})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(x - fw, 0, fw * 2, h);
     }
+    // fine plain weave: alternating warp/weft ticks, only visible in close shots
+    for (let y = 0; y < h; y += 2) for (let x = (y >> 1) & 1; x < w; x += 2) { g.fillStyle = `rgba(0,0,0,${0.035 + drnd() * 0.03})`; g.fillRect(x, y, 1, 1); }
   }, [0.8, 0.6]);
 
   // additive light textures: round halo (downlights), long halo (LED panels), wall scallop (downlight wash)
@@ -694,7 +708,7 @@
       add(x, y, z, ry, col, tag, px, pz) { list.push({ x, y, z, ry, col, tag, px, pz }); },
       build() {
         const geo = garmentGeo();
-        const mat = S.garmentMat || (S.garmentMat = std({ color: 0xffffff, roughness: 0.93, vertexColors: true, map: fabricTex() }));
+        const mat = S.garmentMat || (S.garmentMat = (() => { const ft = fabricTex(); return std({ color: 0xffffff, roughness: 0.93, vertexColors: true, map: ft, bumpMap: ft, bumpScale: 0.02 }); })());
         const im = new T.InstancedMesh(geo, mat, list.length);
         im.castShadow = true; im.receiveShadow = true; im.userData.bp = false;
         const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color();
@@ -720,6 +734,11 @@
     box(parent, alongZ ? 0.035 : len, 0.035, alongZ ? len : 0.035, M.steel, x, h, z, { cast: true });
     box(parent, alongZ ? 0.5 : 0.08, 0.02, alongZ ? 0.08 : 0.5, M.steel, x - dx, 0.01, z - dz);
     box(parent, alongZ ? 0.5 : 0.08, 0.02, alongZ ? 0.08 : 0.5, M.steel, x + dx, 0.01, z + dz);
+    // close-shot detail: welded collar where the rail meets each upright, levelling pads under the feet
+    [-1, 1].forEach((s) => {
+      cyl(parent, 0.03, 0.06, M.darkSteel, x + s * dx, h - 0.005, z + s * dz, { seg: 10, bp: false });
+      [-0.22, 0.22].forEach((o) => cyl(parent, 0.022, 0.012, M.black, x + s * dx + (alongZ ? o : 0), 0.006, z + s * dz + (alongZ ? 0 : o), { seg: 8, bp: false }));
+    });
     aoPatch(parent, M, x, z, alongZ ? 1.0 : len + 0.5, alongZ ? len + 0.5 : 1.0);
     if (FPL) FPL.push(alongZ ? [x - 0.4, z - len / 2 - 0.1, x + 0.4, z + len / 2 + 0.1] : [x - len / 2 - 0.1, z - 0.4, x + len / 2 + 0.1, z + 0.4]);
     const n = Math.floor((len - 0.3) / 0.085);
@@ -855,18 +874,76 @@
       });
     });
   }
+  /* The posted sign (Exhibit C), redrawn from the same traced PLAN data the model uses, so the board in the scene
+     and the shell agree: outline, curved frontage, dashed void edge, circular stair, fitting-room cells, bay lines,
+     staircase block, exit arrows toward the west end, "YOU ARE HERE" on the frontage. Schematic: not a copy of the
+     sign's linework, and no scale (Exhibit C has none). */
   function evacTex() {
-    return textTex(512, 720, (g, w, h) => {
-      g.fillStyle = '#dfe9cf'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#1d3a26'; g.lineWidth = 5; g.strokeRect(22, 22, w - 44, h - 44);
-      g.fillStyle = '#1d2a20'; g.font = '700 30px Arial'; g.textAlign = 'center'; g.fillText('EMERGENCY EVACUATION PLAN', w / 2, 74);
-      g.strokeStyle = '#2c3a30'; g.lineWidth = 2;
-      for (let i = 0; i < 26; i++) { g.strokeRect(90 + rnd() * 300, 170 + rnd() * 320, 20 + rnd() * 60, 14 + rnd() * 50); }
-      g.strokeRect(80, 150, 360, 380);
-      g.fillStyle = '#b73a2f'; g.beginPath(); g.ellipse(260, 590, 60, 26, 0, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.font = '700 18px Arial'; g.fillText('YOU ARE HERE', 260, 596);
-      g.fillStyle = '#1d6b3a'; g.fillRect(64, 520, 110, 40); g.fillStyle = '#fff'; g.font = '700 24px Arial'; g.fillText('EXIT', 119, 549);
-      g.fillStyle = '#1d2a20'; g.font = '700 26px Arial'; g.fillText('FIRST FLOOR', w / 2, 670);
+    for (let i = 0; i < 104; i++) rnd();               // keep the main random stream aligned with earlier builds
+    return textTex(1024, 1440, (g, w, h) => {
+      g.fillStyle = '#e3eed6'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#1d3a26'; g.lineWidth = 9; g.strokeRect(44, 44, w - 88, h - 88);
+      g.lineWidth = 3; g.strokeRect(62, 62, w - 124, h - 124);
+      g.fillStyle = '#1d2a20'; g.font = '800 46px Arial'; g.textAlign = 'center'; g.fillText('EMERGENCY EVACUATION PLAN', w / 2, 150);
+      g.fillRect(150, 162, w - 300, 4);
+      // red instruction panel (top left) and fire-equipment legend (top right), as on the sign
+      g.strokeStyle = '#1d2a20'; g.lineWidth = 3; g.strokeRect(230, 196, 440, 92);
+      g.fillStyle = '#c2342b'; g.font = '700 19px Arial'; g.textAlign = 'left';
+      g.fillText('IN CASE OF FIRE USE STAIRCASE', 296, 232); g.fillText('DO NOT USE ELEVATOR / LIFT', 296, 262);
+      g.fillStyle = '#c2342b'; g.fillRect(242, 210, 40, 64);
+      g.fillStyle = '#c2342b'; g.fillRect(690, 196, 250, 26); g.fillStyle = '#fff'; g.font = '700 16px Arial'; g.textAlign = 'center'; g.fillText('LEGENDS', 815, 215);
+      g.fillStyle = '#f6f6f2'; g.fillRect(690, 222, 250, 160);
+      for (let r = 0; r < 8; r++) {
+        g.fillStyle = '#2a2a2a'; g.fillRect(700, 236 + r * 19, 120 + (r * 37) % 60, 5);
+        g.fillStyle = r === 0 ? '#c2342b' : r < 6 ? '#b8322a' : '#1d6b3a'; g.fillRect(900, 231 + r * 19, 22, 12);
+      }
+      g.strokeStyle = '#1d2a20'; g.lineWidth = 1.5; g.strokeRect(690, 196, 250, 186);
+      // plan: plan-image px -> canvas px (uniform, no scale implied)
+      const X0 = 45, Y0 = 20, s = 620 / 905, ox = 300, oy = 430;
+      const P = (p) => [ox + (p[0] - X0) * s, oy + (p[1] - Y0) * s];
+      const Pm = (m) => P([m[0] / PLAN.K + PLAN.ox, m[1] / PLAN.K + PLAN.oz]);          // model metres -> canvas
+      const poly = (pts, close) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); if (close) g.closePath(); };
+      const outline = [...PLAN.east, ...PLAN.front.slice(1), ...PLAN.west].map(P);
+      g.fillStyle = '#eef4e6'; poly(outline, true); g.fill();
+      // bay lines and fixture blocks, faint
+      g.strokeStyle = 'rgba(44,58,48,.35)'; g.lineWidth = 1.2;
+      [600, 810].forEach((x) => { const a = P([x, 40]), b = P([x, 900]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
+      [250, 500].forEach((y) => { const a = P([400, y]), b = P([930, y]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
+      g.strokeStyle = 'rgba(44,58,48,.55)';
+      for (let k = 0; k < 40; k++) { const p = [430 + drnd() * 480, 80 + drnd() * 760], m = px(p), rw = 10 + drnd() * 22, rh = 6 + drnd() * 12; if (!inPolyM(m[0], m[1], 1.2)) continue; const q = P(p); g.strokeRect(q[0], q[1], rw, rh); }
+      // fitting-room cells (two columns) and the long counter
+      const c = PLAN.cells; g.strokeStyle = '#2c3a30'; g.lineWidth = 1.4;
+      c.x.forEach(([x0, x1]) => { for (let y = c.y0; y < c.y1; y += c.pitch) { const a = P([x0, y]), b = P([x1, y + c.pitch]); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); } });
+      { const a = P([640, 115]), b = P([780, 140]); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+      // staircase block (outside the store) with treads
+      { const b = PLAN.block, a = P([b[0], b[1]]), e = P([b[2], b[3]]); g.strokeStyle = '#2c3a30'; g.lineWidth = 1.6; g.strokeRect(a[0], a[1], e[0] - a[0], e[1] - a[1]);
+        for (let y = a[1] + 30; y < e[1] - 10; y += 7) { g.beginPath(); g.moveTo(a[0] + 40, y); g.lineTo(a[0] + 70, y); g.stroke(); }
+        g.fillStyle = '#2c3a30'; g.font = '700 11px Arial'; g.textAlign = 'center'; g.fillText('STAIRCASE', (a[0] + e[0]) / 2 + 20, e[1] - 22); g.fillText('BLOCK', (a[0] + e[0]) / 2 + 20, e[1] - 10); }
+      // outline walls, heavy
+      g.strokeStyle = '#1f2c22'; g.lineWidth = 4; poly(outline, true); g.stroke();
+      // circular stair at the east end of the frontage
+      { const cc = Pm(SC), r = STAIR_R / PLAN.K * s; g.lineWidth = 1.6; g.beginPath(); g.arc(cc[0], cc[1], r, 0, 7); g.stroke(); g.beginPath(); g.arc(cc[0], cc[1], r * 0.25, 0, 7); g.stroke();
+        for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; g.beginPath(); g.moveTo(cc[0] + r * 0.25 * Math.cos(a), cc[1] + r * 0.25 * Math.sin(a)); g.lineTo(cc[0] + r * Math.cos(a), cc[1] + r * Math.sin(a)); g.stroke(); } }
+      // dashed void / gallery edge outside the curved frontage
+      g.setLineDash([10, 7]); g.lineWidth = 1.6; poly(FCURVE.map((p) => Pm(inward(p, PLAN.corridorW['1']))).filter((q) => q[0] > 70 && q[0] < w - 70 && q[1] < 1290), false); g.stroke(); g.setLineDash([]);
+      // green exit arrows along the inside of the frontage toward the west end
+      g.fillStyle = '#2f8a46';
+      for (let i = 1; i < FW.length - 1; i++) {
+        const a = Pm(inward(FW[i], -1.4)), b = Pm(inward(FW[i - 1], -1.4)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        g.save(); g.translate(a[0], a[1]); g.rotate(ang); g.beginPath(); g.moveTo(10, 0); g.lineTo(-2, -7); g.lineTo(-2, -3); g.lineTo(-12, -3); g.lineTo(-12, 3); g.lineTo(-2, 3); g.lineTo(-2, 7); g.closePath(); g.fill(); g.restore();
+      }
+      // fire equipment markers (red squares), positions schematic
+      g.fillStyle = '#c2342b';
+      [[400, 120], [560, 230], [700, 160], [905, 300], [905, 620], [470, 560], [640, 480], [760, 820], [200, 520]].forEach((p) => { const q = P(p); g.fillRect(q[0] - 5, q[1] - 5, 10, 10); });
+      // EXIT at the west end, with a leader line
+      { const q = P([45, 600]); g.strokeStyle = '#1d2a20'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(130, 1060); g.stroke();
+        g.fillStyle = '#1d6b3a'; g.fillRect(80, 1062, 160, 58); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(86, 1068, 148, 46); g.fillStyle = '#fff'; g.font = '700 36px Arial'; g.textAlign = 'center'; g.fillText('EXIT', 160, 1104); }
+      // YOU ARE HERE: red dot on the frontage + callout
+      { const q = Pm(HERE); g.fillStyle = '#c2342b'; g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.fill();
+        g.beginPath(); g.moveTo(q[0] - 3, q[1] + 6); g.lineTo(q[0] - 40, q[1] + 150); g.lineTo(q[0] - 20, q[1] + 150); g.closePath(); g.fill();
+        g.beginPath(); g.ellipse(q[0] - 30, q[1] + 185, 92, 42, 0, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.font = '700 22px Arial'; g.textAlign = 'center'; g.fillText('YOU ARE', q[0] - 30, q[1] + 180); g.fillText('HERE', q[0] - 30, q[1] + 205); }
+      g.fillStyle = '#1d2a20'; g.font = '800 46px Arial'; g.textAlign = 'center'; g.fillText('EMERGENCY ROUTE', w / 2, h - 110);
     });
   }
   function posterTex() {
@@ -952,7 +1029,15 @@
       warmLight: bas({ color: 0xfff1dc }),
       prp: bas({ color: 0xd9bf98 }),
       court: std({ color: 0x85817b, roughness: 1, envMapIntensity: 0.05 }),
+      // fidelity pass (Dec 2026): brushed stainless for self-checkout (E/F), a matt plinth top that does not blow out under
+      // the spots, a flat black stanchion belt (B), and a pale wall-bay finish (R2/R5)
+      brushed: std({ map: brushedTex(), color: 0xd2d4d6, metalness: 0.85, roughness: 0.36, envMapIntensity: 0.7 }),
+      plinth: std({ color: 0xd8d5cf, roughness: 0.62 }),
+      belt: std({ color: 0x111111, roughness: 0.75, side: T.DoubleSide }),
+      bay: std({ color: 0xe9e7e2, roughness: 0.8 }),
     };
+    // close-shot surface depth: tile joints and speckle as a faint bump on the floors
+    [M.floor, M.floor1, M.floorB].forEach((m) => { m.bumpMap = m.map; m.bumpScale = 0.012; });
     M.oakC.emissiveMap = M.oakC.map;
     S.emis = [{ m: M.ceil, k: 0.55, lvl: 1 }, { m: M.oakC, k: 0.3, lvl: 2 }];     // ceilings glow with the fixtures (scaled by P.lights)
     S.glow = [];                                                  // additive light decals, faded by engine: opacity = k * lights * solid
@@ -1054,6 +1139,7 @@
     /* ---------- surroundings (OUT): per level ---------- */
     const unitLabelMat = bas({ map: labelTex('NEIGHBOURING UNIT · tenant unverified'), transparent: true });
     const blockLabelMat = bas({ map: labelTex('STAIRCASE BLOCK', 1024, 128, '500 56px "JetBrains Mono", monospace', '#c4ced5'), transparent: true });
+    const bohLabelMat = bas({ map: labelTex('BACK-OF-HOUSE · SERVICE STRIP · inferred (Exhibit C)', 1024, 128, '500 30px "JetBrains Mono", monospace', '#3d4247'), transparent: true, depthWrite: false });
     const ringMat = new T.LineBasicMaterial({ color: 0xc8c8c8, transparent: true, opacity: 0, depthWrite: false });
     S.ringMat = ringMat;
     const boundaryMat = new T.MeshBasicMaterial({ color: 0x242424, side: T.DoubleSide, transparent: true, opacity: 0, depthWrite: false });
@@ -1125,6 +1211,17 @@
       box(G, p1[0] - p0[0], H, p1[1] - p0[1], M.unit, (p0[0] + p1[0]) / 2, cy + H / 2, (p0[1] + p1[1]) / 2, { bp: true });
       plane(G, 6, 0.75, blockLabelMat, (p0[0] + p1[0]) / 2, cy + 2.3, p1[1] + 0.03, 0);
       tagSince(G, nb, { cat: 'out', piv: [(p0[0] + p1[0]) / 2, cy, (p0[1] + p1[1]) / 2] });
+      /* back-of-house / service strip behind the rear wall: Exhibit C shows a corridor band along the top (rear) of the
+         unit. INFERRED topology only; its depth, doors and use are UNKNOWN, so it is an empty grey band with a label. */
+      {
+        const nr = G.children.length, zR0 = px([0, 35])[1] - 0.16, zL0 = px([0, 45])[1] - 0.16, dep = 2.4;
+        const xa = px([395, 0])[0], xb = px([560, 0])[0], xc = px([820, 0])[0];
+        [[xa, xb, zL0], [xb, xc, zR0]].forEach(([x0, x1, z1]) => box(G, x1 - x0, 0.25, dep, M.mall, (x0 + x1) / 2, -0.125, z1 - dep / 2, { bp: true }));
+        box(G, xc - xa + 0.3, H, 0.2, M.unit, (xa + xc) / 2, H / 2, zR0 - dep - 0.1, { bp: true });
+        [xa - 0.1, xc + 0.1].forEach((x) => box(G, 0.2, H, dep + 0.3, M.unit, x, H / 2, (x < xb ? zL0 : zR0) - dep / 2, { bp: true }));
+        const bl = new T.Mesh(new T.PlaneGeometry(8, 1.0), bohLabelMat); bl.rotation.x = -Math.PI / 2; bl.position.set((xb + xc) / 2, 0.02, zR0 - dep / 2); bl.userData.bp = false; G.add(bl);
+        tagSince(G, nr, { cat: 'out', piv: [(xa + xc) / 2, 0, zR0 - dep / 2] });
+      }
       // mall void / gallery edge, from the dashed arc on the plan (INFERRED)
       const edge = FCURVE.map((p) => inward(p, PLAN.corridorW['1'])).filter((p) => withinRing(p));
       if (lvl === 1) {
@@ -1160,7 +1257,10 @@
       [-2.1, 2.1].forEach((x) => { box(rg, 0.04, 0.04, 3.3, M.steel, x, 0.82, 1.9, { rx: 0.076, cast: true }); cyl(rg, 0.025, 0.9, M.steel, x, 0.35, 3.35); cyl(rg, 0.025, 0.9, M.steel, x, 0.45, 0.45); });
     }
     // mannequin plinth near the frontage
-    box(F0, 4.4, 0.2, 1.9, M.stone, -2.4, 0.1, -3.2, { cast: true });
+    // low display plinth: recessed dark shadow-gap base under a matt stone top with a pale arris (size ILLUSTRATIVE)
+    box(F0, 4.3, 0.05, 1.8, M.toe, -2.4, 0.025, -3.2);
+    box(F0, 4.4, 0.15, 1.9, M.plinth, -2.4, 0.125, -3.2, { cast: true });
+    box(F0, 4.4, 0.006, 0.014, M.edgeHi, -2.4, 0.2, -3.2 + 0.943, { bp: false });
     aoPatch(F0, M, -2.4, -3.2, 5.0, 2.5);
     FPL.push([-4.6, -4.15, -0.2, -2.25]);
     S.mannequins = [
@@ -1182,6 +1282,8 @@
     slabBox(F0, M, CX, -23.2, 15.0, 0.8, 1.05, M.stoneB);                // one continuous counter run
     FPL.push([CX - 7.5, -23.6, CX + 7.5, -22.8]);
     aoPatch(F0, M, CX, -23.2, 16.2, 1.5);
+    // customer face split into panels by shadow reveals, as in Exhibit B (panel count ILLUSTRATIVE)
+    for (let i = 1; i < 8; i++) box(F0, 0.014, 0.88, 0.012, cmat(0x8e8c88, 0.7), CX - 7.46 + i * 14.92 / 8, 0.1 + 0.44, -22.836, { bp: false });
     for (let i = 0; i < 8; i++) {
       const x = CX - 6.65 + i * 1.9;
       const scr = posScreen(F0, M, x - 0.4, 1.05, -23.4);
@@ -1195,10 +1297,13 @@
     [[-20, 'R'], [-18, 'L'], [-16, null]].forEach(([z, gap]) => {
       for (let k = 0; k < 6; k++) {
         const x = -5 + k * 2;
-        cyl(F0, 0.03, 0.95, M.steel, CX + x, 0.475, z, { cast: true, seg: 10 });
-        cyl(F0, 0.16, 0.03, M.steel, CX + x, 0.015, z, { seg: 20 });
+        // belt stanchion (Exhibit B): brushed post, belt cassette head, domed weighted base
+        cyl(F0, 0.03, 0.95, M.steel, CX + x, 0.475, z, { cast: true, seg: 12 });
+        cyl(F0, 0.036, 0.07, M.steel, CX + x, 0.93, z, { seg: 12 });
+        cyl(F0, 0.03, 0.02, M.steel, CX + x, 0.975, z, { seg: 12, r2: 0.016 });
+        cyl(F0, 0.17, 0.035, M.steel, CX + x, 0.0175, z, { seg: 24, r2: 0.1 });
         if (k < 5 && !((gap === 'L' && k === 0) || (gap === 'R' && k === 4))) {
-          box(F0, 1.94, 0.035, 0.035, M.rope, CX + x + 1, 0.86, z, { cast: true });
+          box(F0, 1.94, 0.05, 0.006, M.belt, CX + x + 1, 0.9, z, { cast: true });
           FPL.push([CX + x + 0.05, z - 0.06, CX + x + 1.95, z + 0.06]);
         }
       }
@@ -1229,8 +1334,8 @@
       transparent: true, map: letteringTex([
         { t: 'ELEVATOR', f: '600 112px "Inter", Arial', x: 80, y: 150, c: '#6c6a66' },
         { t: 'MAN', f: '700 50px "Inter", Arial', x: 210, y: 300 },
-        { t: 'WOMAN', f: '700 50px "Inter", Arial', x: 210, y: 400 }, { t: '0', f: '700 46px Arial', x: 620, y: 400 },
-        { t: 'WOMAN', f: '700 50px "Inter", Arial', x: 210, y: 500 }, { t: '1', f: '700 46px Arial', x: 620, y: 500 },
+        { t: 'WOMAN', f: '700 50px "Inter", Arial', x: 210, y: 400 },
+        { t: 'WOMAN', f: '700 50px "Inter", Arial', x: 210, y: 500 },
         { t: 'FITTING ROOMS', f: '700 34px "Inter", Arial', x: 210, y: 560 },
         { t: 'RETURNS', f: '700 34px "Inter", Arial', x: 210, y: 605 },
         { t: 'SELF CHECKOUT', f: '700 34px "Inter", Arial', x: 210, y: 650 },
@@ -1329,6 +1434,9 @@
       FPL.push([HERE[0] - 0.6, HERE[1] - 0.6, HERE[0] + 0.6, HERE[1] + 0.6]);
       box(F1, 0.72, 0.98, 0.03, M.glass, HERE[0] + ix * 0.11, 1.6, HERE[1] + iz * 0.11, { ry });
       const evac = new T.Mesh(new T.PlaneGeometry(0.62, 0.87), bas({ map: evacTex() })); evac.position.set(HERE[0] + ix * 0.13, 1.6, HERE[1] + iz * 0.13); evac.rotation.y = iy; evac.userData.bp = false; F1.add(evac);
+      // four brushed standoff bolts through the acrylic corners, as in Exhibit C
+      const so = new T.Group(); so.position.set(HERE[0], 1.6, HERE[1]); so.rotation.y = iy; F1.add(so);
+      [[-0.336, 0.466], [0.336, 0.466], [-0.336, -0.466], [0.336, -0.466]].forEach(([x, y]) => cyl(so, 0.018, 0.07, M.steel, x, y, 0.13, { rx: Math.PI / 2, seg: 12, bp: false }));
       S.evac = [HERE[0] + ix * 0.13, FLOOR + 1.6, HERE[1] + iz * 0.13];
     }
     // self-checkout wall (oak + stainless), on the back wall
@@ -1336,10 +1444,18 @@
     scSign.position.set(9, 2.75, -26.02); scSign.userData.bp = false; F1.add(scSign);
     S.selfCheck = [];
     [6.6, 9, 11.4].forEach((x) => {
-      box(F1, 1.6, 0.95, 0.72, M.steel, x, 0.475, -25.6, { cast: true });
+      // brushed stainless unit (Exhibits E/F): recessed toe, two stacked front panels split by a shadow reveal,
+      // a top with a sunken bagging well and a card terminal. Proportions ILLUSTRATIVE.
+      box(F1, 1.5, 0.1, 0.62, M.toe, x, 0.05, -25.64);
+      box(F1, 1.6, 0.4, 0.72, M.brushed, x, 0.3, -25.6, { cast: true });
+      box(F1, 1.6, 0.012, 0.7, M.toe, x, 0.506, -25.6, { bp: false });
+      box(F1, 1.6, 0.4, 0.72, M.brushed, x, 0.712, -25.6, { cast: true });
+      box(F1, 1.64, 0.03, 0.76, M.brushed, x, 0.927, -25.6, { cast: true });
+      box(F1, 0.62, 0.012, 0.42, M.toe, x - 0.22, 0.937, -25.62, { bp: false });                    // bagging well (dark recess)
+      box(F1, 0.58, 0.004, 0.38, M.darkSteel, x - 0.22, 0.944, -25.62, { bp: false });
+      box(F1, 0.09, 0.03, 0.16, M.black, x + 0.38, 0.955, -25.55, { rx: -0.25, bp: false });         // card terminal
       FPL.push([x - 0.8, -25.96, x + 0.8, -25.24]);
       aoPatch(F1, M, x, -25.5, 2.1, 1.1);
-      box(F1, 0.5, 0.06, 0.4, M.darkSteel, x - 0.2, 0.96, -25.6);
       box(F1, 0.62, 0.4, 0.04, M.black, x, 1.7, -26.0, { bp: false });
       plane(F1, 0.56, 0.34, M.screenSC, x, 1.7, -25.975, 0);
       box(F1, 0.12, 0.18, 0.06, M.stone, x + 0.5, 1.07, -25.65, { rx: -0.4, bp: false });
@@ -1412,9 +1528,49 @@
     stair(FB, PLAN.stair.a0 - PLAN.stair.turn);
     liftUnit(FB);
     const zlB = new T.Mesh(new T.PlaneGeometry(4.2, 1.05), bas({ transparent: true, map: letteringTex([
-      { t: 'LEVEL −1 · WOMAN · KIDS', f: '600 64px "Inter", Arial', x: 512, y: 96, a: 'center', c: '#6f6d69' },
+      { t: 'WOMAN · KIDS', f: '600 64px "Inter", Arial', x: 512, y: 96, a: 'center', c: '#6f6d69' },
       { t: 'FINISH UNVERIFIED', f: '500 40px "JetBrains Mono", monospace', x: 512, y: 190, a: 'center', c: '#8a8782' }], { w: 1024, h: 256 }) }));
     zlB.position.set(CX, 2.6, -26.03); zlB.userData.bp = false; FB.add(zlB);
+    /* KIDS back wall, after R2 (Google Maps photo, undated; which level it shows is UNKNOWN): "ZARA KIDS" wordmark above
+       pale wall bays with low rails and a shelf, two small mannequins on a low plinth, a linear ceiling slot light.
+       Placed on level -1 because the crew recalled KIDS there; positions and sizes ILLUSTRATIVE. */
+    {
+      const n0 = FB.children.length, KX = 10.6, WZ = -26.03;
+      const kw = new T.Mesh(new T.PlaneGeometry(3.4, 0.68), bas({ transparent: true, map: textTex(2048, 410, (g, w, h) => {
+        g.fillStyle = '#3b3a38'; g.textBaseline = 'alphabetic';
+        g.font = '400 330px "Bodoni Moda", "Didot", Georgia, serif'; const zw = g.measureText('ZARA').width;
+        g.font = '300 150px "Inter", Arial'; const kwid = g.measureText('KIDS').width, gap = 70, x0 = (w - zw - gap - kwid) / 2;
+        g.font = '400 330px "Bodoni Moda", "Didot", Georgia, serif'; g.fillText('ZARA', x0, h * 0.82);
+        g.font = '300 150px "Inter", Arial'; g.fillText('KIDS', x0 + zw + gap, h * 0.82);
+      }) }));
+      kw.position.set(KX, 3.45, WZ); kw.userData.bp = false; FB.add(kw);
+      const KG = [0xe2dbcf, 0xb8a58a, 0x9aa0a6, 0x2d3a4a, 0xd7cfc2, 0x8c7b66, 0xefebe4, 0x6e5a48];
+      [KX - 1.05, KX + 1.05].forEach((bx) => {
+        box(FB, 2.0, 2.3, 0.04, M.bay, bx, 1.15, WZ + 0.02, { cast: false });                              // pale back panel
+        [-0.98, 0.98].forEach((o) => box(FB, 0.03, 2.3, 0.05, M.darkSteel, bx + o, 1.15, WZ + 0.045, { bp: false }));   // slotted uprights
+        [-0.9, 0.9].forEach((o) => box(FB, 0.02, 0.03, 0.34, M.steel, bx + o, 1.22, WZ + 0.2, { bp: false }));        // rail brackets
+        cyl(FB, 0.013, 1.86, M.steel, bx, 1.22, WZ + 0.36, { rz: Math.PI / 2, seg: 10 });
+        box(FB, 1.9, 0.025, 0.34, M.bay, bx, 1.78, WZ + 0.19, { cast: true });                             // shelf
+        for (let s = 0; s < 4; s++) { const col = KG[(drnd() * KG.length) | 0], n = 3 + ((drnd() * 3) | 0); for (let k = 0; k < n; k++) box(FB, 0.3, 0.03, 0.24, cmat(col, 0.95), bx - 0.7 + s * 0.47, 1.808 + k * 0.032, WZ + 0.18, { bp: false }); }
+        for (let i = 0; i < 18; i++) { const t = -0.8 + i * 0.094; gsB.add(bx + t, 1.2, WZ + 0.36, (drnd() - 0.5) * 0.1, KG[(drnd() * KG.length) | 0], null, bx, WZ + 0.36); }
+        aoStrip(FB, M, bx, WZ + 0.05, 2.0, 0, 0.004, 1.0);
+      });
+      FPL.push([KX - 2.1, WZ, KX + 2.1, WZ + 0.6]);
+      // low plinth with two child-scale mannequins
+      box(FB, 2.3, 0.04, 0.86, M.toe, KX, 0.02, -24.4);
+      box(FB, 2.4, 0.1, 0.95, M.plinth, KX, 0.08, -24.4, { cast: true });
+      aoPatch(FB, M, KX, -24.4, 2.9, 1.4);
+      FPL.push([KX - 1.25, -24.9, KX + 1.25, -23.9]);
+      [[KX - 0.55, 0.2, 0xd7cfc2, false], [KX + 0.55, -0.2, 0x2d3a4a, true]].forEach(([x, ry, c, d]) => { const m = mannequin(FB, M, x, -24.4, ry, c, d); m.scale.setScalar(0.66); m.position.y = 0.13; });
+      tagSince(FB, n0, { piv: [KX, 0, -25] });
+      // linear recessed slot light in the white ceiling (R2/R5): shadow reveal + glowing diffuser, faded with the store lights
+      const slot = new T.Group(); FB.add(slot);
+      const rv = new T.Mesh(new T.PlaneGeometry(11, 0.16), cmat(0x8f8d89, 1)); rv.rotation.x = Math.PI / 2; rv.position.set(8.5, 4.572, -19.5); rv.userData.bp = false; slot.add(rv);
+      const core = bas({ color: 0xfff6ea, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }); core.userData.skip = true; S.glow.push({ m: core, k: 1.0, lvl: 0 });
+      const cm = new T.Mesh(new T.PlaneGeometry(10.9, 0.09), core); cm.rotation.x = Math.PI / 2; cm.position.set(8.5, 4.568, -19.5); cm.userData.bp = false; cm.renderOrder = 2; slot.add(cm);
+      const hm = new T.Mesh(new T.PlaneGeometry(12.5, 1.4), glowMat('halo', 0xfff1e6, 0.35, 0)); hm.rotation.x = Math.PI / 2; hm.position.set(8.5, 4.56, -19.5); hm.userData.bp = false; hm.renderOrder = 2; slot.add(hm);
+      slot.userData.st = { cat: 'dl', piv: [8.5, 4.57, -19.5] };
+    }
     [-14.5, -11, -7.5].forEach((x) => rack(FB, gsB, M, x, -7.6, 3.6, true));
     [2.5, 6.5].forEach((x) => rack(FB, gsB, M, x, -7, 3.6, true));
     const KIDS = [0xe2dbcf, 0xb8a58a, 0x9aa0a6, 0x2d3a4a, 0xd7cfc2, 0x8c7b66];
